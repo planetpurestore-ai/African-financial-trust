@@ -405,7 +405,9 @@ function renderProfileTab(body, business, trust, history) {
     a.click();
     URL.revokeObjectURL(a.href);
   });
-  const edit = body.querySelector('[data-action="edit-business-profile"]');\n  if (edit) edit.addEventListener('click', () => editBusinessProfile(business));\n  const record = body.querySelector('[data-action="record-verification"]');
+  const edit = body.querySelector('[data-action="edit-business-profile"]');
+  if (edit) edit.addEventListener('click', () => editBusinessProfile(business));
+  const record = body.querySelector('[data-action="record-verification"]');
   if (record) record.addEventListener('click', () => verificationModal(business));
 }
 
