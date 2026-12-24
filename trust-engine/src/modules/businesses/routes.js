@@ -123,11 +123,17 @@ const grantSchema = z.object({
   expiresAt: z.string().datetime().optional().nullable(),
 });
 
+const accessRequestSchema = z.object({
+  scopes: z.array(z.enum(['trust_record.read', 'documents.read', 'invoices.read', 'reconciliation.read'])).min(1),
+  purpose: z.string().trim().max(255).optional().nullable(),
+  expiresAt: z.string().datetime().optional().nullable(),
+});
+
 router.post(
   '/:id/access-requests',
   requireRole('institution_admin', 'institution_analyst'),
   asyncHandler(async (req, res) => {
-    const input = parse(grantSchema, req.body);
+    const input = parse(accessRequestSchema, req.body);
     res.status(201).json({ data: await requestInstitutionAccess(req.auth, req.params.id, input, { ip: req.ip }) });
   }),
 );
