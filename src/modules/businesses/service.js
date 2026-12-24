@@ -254,6 +254,22 @@ export async function updateBusiness(auth, id, input, ctx = {}) {
       ...changes.map((c) => c.next),
       id,
     ]);
+    const registrationChange = changes.find((change) => change.field === 'registration_number');
+    const taxChange = changes.find((change) => change.field === 'tax_id');
+    if (registrationChange || taxChange) {
+      const [profiles] = await conn.query('SELECT registration_label, tax_label FROM country_profiles WHERE country_code = ?', [business.country_code]);
+      const profile = profiles[0] || {};
+      for (const [change, type, label] of [[registrationChange, 'registration_number', profile.registration_label], [taxChange, 'tax_id', profile.tax_label]]) {
+        if (!change) continue;
+        await conn.query('DELETE FROM business_identifiers WHERE business_id = ? AND identifier_type = ?', [id, type]);
+        if (change.next) {
+          await conn.query(
+            "INSERT INTO business_identifiers (id, business_id, identifier_type, value, issuing_authority, country_code, status) VALUES (?, ?, ?, ?, ?, ?, 'self_declared')",
+            [ulid(), id, type, change.next, label || type, business.country_code],
+          );
+        }
+      }
+    }
     for (const change of changes) {
       await conn.query(
         'INSERT INTO business_history (id, business_id, field_name, old_value, new_value, reason, changed_by) VALUES (?, ?, ?, ?, ?, ?, ?)',
