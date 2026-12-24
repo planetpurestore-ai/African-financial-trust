@@ -72,6 +72,7 @@ export async function sharingView(el) {
   setActiveNav('sharing');
   setCrumbs([{ label: 'Trust Engine', href: '#/overview' }, { label: 'Data sharing' }]);
   if (state.org?.orgType === 'institution') {
+    const requests = (await api('/businesses/access-requests')).data;
     el.innerHTML = `${head('Request SME data access','Submit a scoped request to a business. The business owner must approve it before your institution can read any records.')}
       <div class="card pad section"><form id="access-request-form">
         <label class="field"><span>Business record ID</span><input name="businessId" required minlength="26" maxlength="26" placeholder="Paste the 26-character AFT business ID"></label>
@@ -80,6 +81,7 @@ export async function sharingView(el) {
         <label class="field"><span>Requested access expiry (optional)</span><input type="date" name="expiresAt" min="${new Date().toISOString().slice(0,10)}"></label>
         <button class="btn btn-primary" type="submit">Send access request</button><div class="form-error" id="access-request-error" hidden></div>
       </form></div>
+      <div class="card section"><div class="card-head"><h3>Your access requests</h3><span class="small muted">${requests.length} request(s)</span></div><div class="table-wrap"><table class="data"><thead><tr><th>Business</th><th>Purpose</th><th>Permissions</th><th>Status</th><th>Requested</th></tr></thead><tbody>${requests.length?requests.map(r=>{let ss=[];try{ss=Array.isArray(r.scopes)?r.scopes:JSON.parse(r.scopes||'[]')}catch{}return `<tr><td><div class="primary">${esc(r.business_name)}</div><div class="sub">${esc(r.country_code||'')}</div></td><td>${esc(r.purpose||'—')}</td><td class="small">${ss.map(x=>esc(scopes.find(s=>s[0]===x)?.[1]||x)).join(', ')}</td><td>${statusChip(r.status)}</td><td class="small muted">${fmtDate(r.created_at)}</td></tr>`}).join(''):`<tr><td colspan="5">${empty('No requests yet','Requests you submit will appear here with their current approval status.')}</td></tr>`}</tbody></table></div></div>
       <div class="notice info section"><span>Requests do not grant access automatically. Do not ask SMEs to send passwords, bank login credentials or unrelated personal data.</span></div>`;
     el.querySelector('#access-request-form').addEventListener('submit',async event=>{event.preventDefault();const form=event.currentTarget;const data=new FormData(form);const selected=data.getAll('scopes');const error=el.querySelector('#access-request-error');error.hidden=true;if(!selected.length){error.textContent='Select at least one information category.';error.hidden=false;return;}const button=form.querySelector('button');button.disabled=true;try{const expiry=data.get('expiresAt');await api(`/businesses/${data.get('businessId').trim()}/access-requests`,{method:'POST',body:{purpose:data.get('purpose'),scopes:selected,expiresAt:expiry?new Date(expiry+'T23:59:59.000Z').toISOString():null}});toast('Access request sent for SME approval.');form.reset();}catch(e){error.textContent=e.message;error.hidden=false;}finally{button.disabled=false;}});
     return;
