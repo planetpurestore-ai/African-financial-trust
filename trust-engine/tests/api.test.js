@@ -690,6 +690,9 @@ test('an institution access request remains pending until the SME owner approves
   });
   assert.equal(requested.status, 201, requested.text);
   assert.equal(requested.body.data.status, 'pending');
+  const requestHistory = await agentInst.agent.get('/api/v1/businesses/access-requests');
+  assert.equal(requestHistory.status, 200, requestHistory.text);
+  assert.ok(requestHistory.body.data.some(row => row.id === requested.body.data.id && row.status === 'pending'));
 
   const hidden = await agentInst.agent.get(`/api/v1/businesses/${businessB.id}`);
   assert.equal(hidden.status, 404);
