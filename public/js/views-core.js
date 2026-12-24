@@ -5,6 +5,7 @@ import {
   provenanceLabel, empty, errorPanel, openModal, toast, navigate, requireBusiness, businessChooser,
   setCrumbs, setActiveNav,
 } from './core.js?v=20261125-2';
+import { createDraftInvoiceFromDocument } from './views-sme.js?v=20261224-1';
 
 /* --------------------------------------------------------------- shared */
 
@@ -578,6 +579,7 @@ export async function documentModal(id, businessId) {
         </dl>
         <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
           <a class="btn btn-sm" href="/api/v1/documents/${doc.id}/file" target="_blank" rel="noopener">Open original</a>
+          ${canWrite() && doc.doc_type === "invoice" ? `<button class="btn btn-sm btn-primary" data-action="draft-invoice">Create draft invoice</button>` : ''}
           ${canWrite() ? `<button class="btn btn-sm" data-action="reprocess">Re-run extraction</button>` : ''}
         </div>
       </div>
@@ -585,6 +587,7 @@ export async function documentModal(id, businessId) {
     footer: '',
   });
   const root = document.getElementById('modal-root');
+  root.querySelector('[data-action="draft-invoice"]')?.addEventListener('click', () => createDraftInvoiceFromDocument(doc, businessId));
   root.querySelector('[data-action="reprocess"]')?.addEventListener('click', async (event) => {
     event.target.disabled = true;
     try {
