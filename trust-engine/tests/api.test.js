@@ -635,7 +635,7 @@ test('a trust record is versioned, hashed and chained to its predecessor', async
 
   const verified = await agentBizA.agent.get(`/api/v1/trust-records/${record.id}/verify-hash`);
   assert.equal(verified.status, 200);
-  assert.equal(verified.body.data.valid, true);
+  assert.equal(verified.body.data.valid, true, JSON.stringify(verified.body.data));
 
   const second = await post(agentBizA.agent, csrf.bizA, `/api/v1/businesses/${businessA.id}/trust-record/generate`);
   assert.equal(second.status, 201, second.text);
