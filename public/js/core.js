@@ -212,8 +212,8 @@ export function openModal({ title, subtitle, body, submitLabel = 'Save', onSubmi
       button.textContent = 'Working…';
       errorBox.hidden = true;
       try {
-        await onSubmit(new FormData(form), form);
-        closeModal();
+        const outcome = await onSubmit(new FormData(form), form);
+        if (outcome !== false) closeModal();
       } catch (error) {
         errorBox.hidden = false;
         errorBox.textContent = error.message || 'The action could not be completed.';
