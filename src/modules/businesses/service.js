@@ -335,7 +335,7 @@ export async function grantInstitutionAccess(auth, businessId, input, ctx = {}) 
   });
 }
 
-export async function listAccessGrants(businessId) {
+export async function listInstitutions() {\n  return many(\`SELECT id, name, country_code FROM organisations WHERE org_type = 'institution' AND status = 'active' ORDER BY name\`);\n}\n\nexport async function listAccessGrants(businessId) {
   return many(
     `SELECT g.*, o.name AS institution_name FROM access_grants g
        JOIN organisations o ON o.id = g.institution_org_id
@@ -361,5 +361,33 @@ export async function revokeAccessGrant(auth, grantId, ctx = {}) {
       ip: ctx.ip,
     });
     return { id: grantId, status: 'revoked' };
+  });
+}
+
+
+export async function updateAccessGrant(auth, grantId, status, ctx = {}) {
+  return withTransaction(async (conn) => {
+    const [rows] = await conn.query('SELECT * FROM access_grants WHERE id = ? FOR UPDATE', [grantId]);
+    const grant = rows[0];
+    if (!grant) throw notFound('Access grant not found');
+    const [businessRows] = await conn.query('SELECT owner_org_id FROM businesses WHERE id = ?', [grant.business_id]);
+    if (!businessRows[0] || (auth.role !== 'system_admin' && businessRows[0].owner_org_id !== auth.org.id)) throw notFound('Access grant not found');
+    if (status === 'active' && grant.status !== 'pending') throw badRequest('Only pending access requests can be approved');
+    if (status === 'revoked' && !['pending', 'active'].includes(grant.status)) throw badRequest('Only pending or active access can be declined or revoked');
+    await conn.query(
+      "UPDATE access_grants SET status = ?, revoked_at = IF(? = 'revoked', NOW(3), NULL), granted_by_user_id = IF(? = 'active', ?, granted_by_user_id) WHERE id = ?",
+      [status, status, status, auth.user?.id ?? null, grantId],
+    );
+    await writeAudit(conn, {
+      orgId: auth.org.id,
+      actorType: auth.type,
+      actorId: auth.user?.id ?? auth.apiKeyId,
+      action: status === 'active' ? 'access_grant.approved' : 'access_grant.revoked',
+      entityType: 'business',
+      entityId: grant.business_id,
+      metadata: { grant_id: grantId, institution_org_id: grant.institution_org_id, status },
+      ip: ctx.ip,
+    });
+    return one('SELECT * FROM access_grants WHERE id = ?', [grantId]);
   });
 }
