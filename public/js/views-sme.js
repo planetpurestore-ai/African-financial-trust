@@ -31,14 +31,14 @@ export async function gettingStartedView(el) {
   setCrumbs([{ label: 'Trust Engine', href: '#/overview' }, { label: 'Getting started' }]);
   const businesses = (await api('/businesses?limit=100')).data;
   const selected = requireBusiness() || businesses[0] || null;
-  let detail = null, docs = [], invoices = [], trust = null;
+  let detail = null, docs = [], invoices = [], trust = null, grants = [];
   if (selected) {
     [detail, docs, invoices] = await Promise.all([
       api(`/businesses/${selected.id}`).then(r => r.data),
       api(`/documents?businessId=${selected.id}&limit=100`).then(r => r.data),
       api(`/invoices?businessId=${selected.id}&limit=100`).then(r => r.data),
     ]);
-    try { trust = (await api(`/businesses/${selected.id}/trust-record`)).data; } catch (error) { if (error.status !== 404) throw error; }
+    try { trust = (await api(`/businesses/${selected.id}/trust-record`)).data; } catch (error) { if (error.status !== 404) throw error; }\n    if (['business_admin','system_admin'].includes(state.role)) grants = await api(`/businesses/${selected.id}/access-grants`).then(r=>r.data).catch(()=>[]);
   }
   const profile = detail || {};
   const profileFields = ['legal_name','country_code','registration_number','tax_id','industry','address_line1','city','email'];
@@ -49,7 +49,7 @@ export async function gettingStartedView(el) {
     { title: 'Upload commercial evidence', detail: 'Add invoices, purchase orders, contracts, delivery notes or statements.', done: docs.length > 0, href: selected ? `#/businesses/${selected.id}/documents` : '#/documents' },
     { title: 'Record and review receivables', detail: 'Create invoices from reviewed source evidence and manage due dates.', done: invoices.length > 0, href: '#/invoices' },
     { title: 'Issue a Trust Record', detail: 'Generate a versioned assessment from the evidence currently available.', done: Boolean(trust), href: selected ? `#/businesses/${selected.id}` : '#/trust' },
-    { title: 'Control institution access', detail: 'Choose which institutions can see which parts of your business record.', done: false, href: '#/sharing' },
+    { title: 'Control institution access', detail: 'Choose which institutions can see which parts of your business record.', done: grants.some(g=>g.status==='active' && (!g.expires_at || new Date(g.expires_at)>new Date())), href: '#/sharing' },
   ];
   const done = tasks.filter(t => t.done).length;
   el.innerHTML = `${head('Getting started', 'A guided route from business registration to a well-supported, shareable Trust Record.', '<a class="btn btn-primary" href="#/businesses">Business register</a>')}
@@ -93,6 +93,7 @@ export async function sharingView(el) {
   const active = grants.filter(g => g.status === 'active' && (!g.expires_at || new Date(g.expires_at) > new Date()));
   const pending = grants.filter(g => g.status === 'pending');
   el.innerHTML = `${head('Data sharing', `You control which institutions can access ${esc(business.legal_name)} records. Access is limited to the scopes and expiry you choose.`, ['business_admin','system_admin'].includes(state.role)?'<button class="btn btn-primary" data-action="grant">Grant access</button>':'')}
+    <div class="notice info section"><span><strong>Business record ID:</strong> <code>${esc(business.id)}</code> — share this ID with an institution so it can submit an access request.</span><button class="btn btn-sm" type="button" data-copy-business-id>Copy ID</button></div>
     <div class="grid k3 section">
       <div class="card kpi"><div class="label">Active grants</div><div class="value">${num(active.length)}</div><div class="foot">Currently valid permissions</div></div>
       <div class="card kpi"><div class="label">Pending requests</div><div class="value">${num(pending.length)}</div><div class="foot">Awaiting your decision</div></div>
@@ -105,7 +106,7 @@ export async function sharingView(el) {
       </tbody></table></div>
     </div>
     <div class="notice info section"><span>Institutions can only read the data categories listed in a grant. Revoking a grant stops future access through AFT; it cannot recall copies or reports the recipient previously downloaded.</span></div>`;
-  el.querySelector('[data-action="grant"]')?.addEventListener('click',()=>grantModal(business,institutions));
+  el.querySelector('[data-action="grant"]')?.addEventListener('click',()=>grantModal(business,institutions));\n  el.querySelector('[data-copy-business-id]')?.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(business.id);toast('Business record ID copied.');}catch{toast('Select and copy the ID manually.','error');}});
   el.querySelectorAll('[data-approve]').forEach(b=>b.addEventListener('click',()=>updateGrant(b.dataset.approve,'active')));
   el.querySelectorAll('[data-revoke]').forEach(b=>b.addEventListener('click',()=>updateGrant(b.dataset.revoke,'revoked')));
 }
