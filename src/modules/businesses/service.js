@@ -335,7 +335,11 @@ export async function grantInstitutionAccess(auth, businessId, input, ctx = {}) 
   });
 }
 
-export async function listInstitutions() {\n  return many(\`SELECT id, name, country_code FROM organisations WHERE org_type = 'institution' AND status = 'active' ORDER BY name\`);\n}\n\nexport async function listAccessGrants(businessId) {
+export async function listInstitutions() {
+  return many(`SELECT id, name, country_code FROM organisations WHERE org_type = 'institution' AND status = 'active' ORDER BY name`);
+}
+
+export async function listAccessGrants(businessId) {
   return many(
     `SELECT g.*, o.name AS institution_name FROM access_grants g
        JOIN organisations o ON o.id = g.institution_org_id
@@ -349,6 +353,8 @@ export async function revokeAccessGrant(auth, grantId, ctx = {}) {
     const [rows] = await conn.query('SELECT * FROM access_grants WHERE id = ? FOR UPDATE', [grantId]);
     const grant = rows[0];
     if (!grant) throw notFound('Access grant not found');
+    const [businessRows] = await conn.query('SELECT owner_org_id FROM businesses WHERE id = ?', [grant.business_id]);
+    if (!businessRows[0] || (auth.role !== 'system_admin' && businessRows[0].owner_org_id !== auth.org.id)) throw notFound('Access grant not found');
     await conn.query("UPDATE access_grants SET status = 'revoked', revoked_at = NOW(3) WHERE id = ?", [grantId]);
     await writeAudit(conn, {
       orgId: auth.org.id,
