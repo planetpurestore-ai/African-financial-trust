@@ -174,7 +174,8 @@ function registerRoutes() {
     return businessDetailView(el, params);
   });
   route('documents', documentsView);
-  route('invoices', invoicesView);\n  route('receivables', receivablesView);
+  route('invoices', invoicesView);
+  route('receivables', receivablesView);
   route('reconciliation', reconciliationView);
   route('counterparties', counterpartiesView);
   route('trust', trustIndexView);
