@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { many, one, withTransaction } from '../../db/pool.js';
 import { writeAudit } from '../../lib/audit.js';
-import { badRequest, notFound } from '../../lib/errors.js';
+import { badRequest, forbidden, notFound } from '../../lib/errors.js';
 import { ulid } from '../../lib/ids.js';
 import { countryCode, email, isoDate } from '../../lib/validate.js';
 import { businessScopeSql } from './access.js';
@@ -395,5 +395,36 @@ export async function updateAccessGrant(auth, grantId, status, ctx = {}) {
       ip: ctx.ip,
     });
     return one('SELECT * FROM access_grants WHERE id = ?', [grantId]);
+  });
+}
+
+
+export async function requestInstitutionAccess(auth, businessId, input, ctx = {}) {
+  if (auth.org.orgType !== 'institution') throw forbidden('Only an institution can request business access');
+  const business = await one('SELECT id FROM businesses WHERE id = ?', [businessId]);
+  if (!business) throw notFound('Business not found');
+  const existing = await one(
+    "SELECT id, status FROM access_grants WHERE business_id = ? AND institution_org_id = ? AND status IN ('active','pending') AND (expires_at IS NULL OR expires_at > NOW(3)) LIMIT 1",
+    [businessId, auth.org.id],
+  );
+  if (existing?.status === 'active') throw badRequest('Your institution already has active access');
+  if (existing?.status === 'pending') throw badRequest('An access request is already pending');
+  return withTransaction(async (conn) => {
+    const id = ulid();
+    await conn.query(
+      "INSERT INTO access_grants (id, business_id, institution_org_id, scopes, status, purpose, expires_at) VALUES (?, ?, ?, ?, 'pending', ?, ?)",
+      [id, businessId, auth.org.id, JSON.stringify(input.scopes), input.purpose ?? null, input.expiresAt ?? null],
+    );
+    await writeAudit(conn, {
+      orgId: auth.org.id,
+      actorType: auth.type,
+      actorId: auth.user?.id ?? auth.apiKeyId,
+      action: 'access_grant.requested',
+      entityType: 'business',
+      entityId: businessId,
+      metadata: { scopes: input.scopes, purpose: input.purpose ?? null },
+      ip: ctx.ip,
+    });
+    return one('SELECT * FROM access_grants WHERE id = ?', [id]);
   });
 }
