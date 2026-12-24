@@ -60,6 +60,7 @@ export async function createInvoice(auth, input, ctx = {}) {
         input.poNumber ?? null,
         input.description ?? null,
         input.documentId ?? null,
+        input.status ?? 'issued',
         auth.user?.id ?? null,
       ],
     );
