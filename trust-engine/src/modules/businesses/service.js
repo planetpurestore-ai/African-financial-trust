@@ -336,7 +336,8 @@ export async function grantInstitutionAccess(auth, businessId, input, ctx = {}) 
       metadata: { institution_org_id: input.institutionOrgId, scopes: input.scopes },
       ip: ctx.ip,
     });
-    return one('SELECT * FROM access_grants WHERE id = ?', [id]);
+    const [createdRows] = await conn.query('SELECT * FROM access_grants WHERE id = ?', [id]);
+    return createdRows[0];
   });
 }
 
@@ -387,7 +388,8 @@ export async function updateAccessGrant(auth, grantId, status, ctx = {}) {
     if (status === 'revoked' && !['pending', 'active'].includes(grant.status)) throw badRequest('Only pending or active access can be declined or revoked');
     await conn.query("UPDATE access_grants SET status = ?, revoked_at = IF(? = 'revoked', NOW(3), NULL), granted_by_user_id = IF(? = 'active', ?, granted_by_user_id) WHERE id = ?", [status, status, status, auth.user?.id ?? null, grantId]);
     await writeAudit(conn, { orgId: auth.org.id, actorType: auth.type, actorId: auth.user?.id ?? auth.apiKeyId, action: status === 'active' ? 'access_grant.approved' : 'access_grant.revoked', entityType: 'business', entityId: grant.business_id, metadata: { grant_id: grantId, institution_org_id: grant.institution_org_id, status }, ip: ctx.ip });
-    return one('SELECT * FROM access_grants WHERE id = ?', [grantId]);
+    const [updatedRows] = await conn.query('SELECT * FROM access_grants WHERE id = ?', [grantId]);
+    return updatedRows[0];
   });
 }
 
