@@ -350,7 +350,8 @@ export async function grantInstitutionAccess(auth, businessId, input, ctx = {}) 
       metadata: { institution_org_id: input.institutionOrgId, scopes: input.scopes },
       ip: ctx.ip,
     });
-    return one('SELECT * FROM access_grants WHERE id = ?', [id]);
+    const [createdRows] = await conn.query('SELECT * FROM access_grants WHERE id = ?', [id]);
+    return createdRows[0];
   });
 }
 
@@ -413,7 +414,8 @@ export async function updateAccessGrant(auth, grantId, status, ctx = {}) {
       metadata: { grant_id: grantId, institution_org_id: grant.institution_org_id, status },
       ip: ctx.ip,
     });
-    return one('SELECT * FROM access_grants WHERE id = ?', [grantId]);
+    const [updatedRows] = await conn.query('SELECT * FROM access_grants WHERE id = ?', [grantId]);
+    return updatedRows[0];
   });
 }
 
