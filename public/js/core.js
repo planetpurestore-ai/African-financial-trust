@@ -246,6 +246,7 @@ const NAV = [
   { id: 'businesses', label: 'Businesses', href: '#/businesses' },
   { id: 'documents', label: 'Documents', href: '#/documents' },
   { id: 'invoices', label: 'Invoices', href: '#/invoices' },
+  { id: 'receivables', label: 'Receivables', href: '#/receivables' },
   { id: 'reconciliation', label: 'Reconciliation', href: '#/reconciliation' },
   { id: 'counterparties', label: 'Counterparties', href: '#/counterparties' },
   { id: 'sharing', label: 'Data sharing', href: '#/sharing' },
