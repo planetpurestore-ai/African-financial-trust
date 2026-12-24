@@ -300,6 +300,8 @@ export async function recordVerification(auth, id, input, ctx = {}) {
 }
 
 export async function grantInstitutionAccess(auth, businessId, input, ctx = {}) {
+  const institution = await one('SELECT org_type, status FROM organisations WHERE id = ?', [input.institutionOrgId]);
+  if (!institution || institution.org_type !== 'institution' || institution.status !== 'active') throw badRequest('Select an active institution organisation');
   return withTransaction(async (conn) => {
     const id = ulid();
     await conn.query(
