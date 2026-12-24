@@ -403,15 +403,15 @@ export async function updateAccessGrant(auth, grantId, status, ctx = {}) {
 
 export async function requestInstitutionAccess(auth, businessId, input, ctx = {}) {
   if (auth.org.orgType !== 'institution') throw forbidden('Only an institution can request business access');
-  const business = await one('SELECT id FROM businesses WHERE id = ?', [businessId]);
-  if (!business) throw notFound('Business not found');
-  const existing = await one(
-    "SELECT id, status FROM access_grants WHERE business_id = ? AND institution_org_id = ? AND status IN ('active','pending') AND (expires_at IS NULL OR expires_at > NOW(3)) LIMIT 1",
-    [businessId, auth.org.id],
-  );
-  if (existing?.status === 'active') throw badRequest('Your institution already has active access');
-  if (existing?.status === 'pending') throw badRequest('An access request is already pending');
   return withTransaction(async (conn) => {
+    const [businessRows] = await conn.query('SELECT id FROM businesses WHERE id = ? FOR UPDATE', [businessId]);
+    if (!businessRows[0]) throw notFound('Business not found');
+    const [existingRows] = await conn.query(
+      "SELECT id, status FROM access_grants WHERE business_id = ? AND institution_org_id = ? AND status IN ('active','pending') AND (expires_at IS NULL OR expires_at > NOW(3)) LIMIT 1 FOR UPDATE",
+      [businessId, auth.org.id],
+    );
+    if (existingRows[0]?.status === 'active') throw badRequest('Your institution already has active access');
+    if (existingRows[0]?.status === 'pending') throw badRequest('An access request is already pending');
     const id = ulid();
     await conn.query(
       "INSERT INTO access_grants (id, business_id, institution_org_id, scopes, status, purpose, expires_at) VALUES (?, ?, ?, ?, 'pending', ?, ?)",
@@ -427,6 +427,7 @@ export async function requestInstitutionAccess(auth, businessId, input, ctx = {}
       metadata: { scopes: input.scopes, purpose: input.purpose ?? null },
       ip: ctx.ip,
     });
-    return one('SELECT * FROM access_grants WHERE id = ?', [id]);
+    const [created] = await conn.query('SELECT * FROM access_grants WHERE id = ?', [id]);
+    return created[0];
   });
 }
