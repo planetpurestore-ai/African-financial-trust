@@ -29,6 +29,7 @@ function money(n) {
 
 function json(value) {
   if (!value) return null;
+  if (Buffer.isBuffer(value)) value = value.toString('utf8');
   if (typeof value === 'object') return value;
   try {
     return JSON.parse(value);
@@ -260,6 +261,12 @@ export async function generateTrustRecord(auth, businessId, ctx = {}) {
         auth.user?.id ?? null,
       ],
     );
+    // Hash the JSON document as persisted by the database, not the pre-serialization JS object.
+    // This keeps verification stable across MySQL JSON normalization and driver decoding.
+    const [persistedRows] = await conn.query('SELECT payload FROM trust_records WHERE id = ?', [id]);
+    const persistedPayload = json(persistedRows[0]?.payload);
+    const persistedHash = sha256Hex(canonicalJson(persistedPayload) + (previousHash || ''));
+    await conn.query('UPDATE trust_records SET hash = ? WHERE id = ?', [persistedHash, id]);
     if (last) await conn.query('UPDATE trust_records SET superseded_by_id = ? WHERE id = ?', [id, last.id]);
 
     for (const category of built.categories) {
