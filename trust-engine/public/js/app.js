@@ -1,5 +1,6 @@
 import { api, state, esc, money, fmtDate, titleCase, statusChip, toast, route, startRouter, renderShell, renderRoute, setCrumbs } from './core.js';
 import { overviewView, businessesView, businessDetailView, documentsView, invoicesView } from './views-core.js';
+import { gettingStartedView, sharingView, teamView, accountView } from './views-sme.js';
 import {
   reconciliationView, counterpartiesView, integrationsView, auditView, reportsView, systemView, trustIndexView,
 } from './views-ops.js';
@@ -159,6 +160,10 @@ function registerRoutes() {
   if (registered) return;
   registered = true;
   route('overview', overviewView);
+  route('getting-started', gettingStartedView);
+  route('sharing', sharingView);
+  route('team', teamView);
+  route('account', accountView);
   route('businesses', businessesView);
   route('businesses/:id', async (el, params) => {
     syncBusiness(params.id);
