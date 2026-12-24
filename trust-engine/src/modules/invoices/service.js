@@ -28,6 +28,7 @@ export const createInvoiceSchema = z.object({
   description: z.string().trim().max(500).optional().nullable(),
   documentId: z.string().length(26).optional().nullable(),
   lines: z.array(lineSchema).max(500).optional(),
+  status: z.enum(['draft', 'issued']).optional(),
 });
 
 function money(n) {
@@ -44,7 +45,7 @@ export async function createInvoice(auth, input, ctx = {}) {
       `INSERT INTO invoices (id, business_id, counterparty_id, invoice_number, issue_date, due_date, currency_code,
         subtotal, tax_amount, total_amount, amount_paid, balance_due, po_number, description, source, document_id,
         status, verification_status, created_by_user_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, 'manual', ?, 'issued', 'pending_verification', ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, 'manual', ?, ?, 'pending_verification', ?)`,
       [
         id,
         input.businessId,
@@ -60,6 +61,7 @@ export async function createInvoice(auth, input, ctx = {}) {
         input.poNumber ?? null,
         input.description ?? null,
         input.documentId ?? null,
+        input.status ?? 'issued',
         auth.user?.id ?? null,
       ],
     );
@@ -72,7 +74,7 @@ export async function createInvoice(auth, input, ctx = {}) {
     }
     await conn.query(
       'INSERT INTO invoice_status_history (id, invoice_id, from_status, to_status, reason, actor_id) VALUES (?, ?, NULL, ?, ?, ?)',
-      [ulid(), id, 'issued', 'Invoice created', auth.user?.id ?? null],
+      [ulid(), id, input.status ?? 'issued', 'Invoice created', auth.user?.id ?? null],
     );
     await writeAudit(conn, {
       orgId: auth.org.id,

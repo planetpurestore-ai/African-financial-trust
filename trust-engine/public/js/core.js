@@ -212,8 +212,8 @@ export function openModal({ title, subtitle, body, submitLabel = 'Save', onSubmi
       button.textContent = 'Working…';
       errorBox.hidden = true;
       try {
-        await onSubmit(new FormData(form), form);
-        closeModal();
+        const outcome = await onSubmit(new FormData(form), form);
+        if (outcome !== false) closeModal();
       } catch (error) {
         errorBox.hidden = false;
         errorBox.textContent = error.message || 'The action could not be completed.';
@@ -242,16 +242,21 @@ export function confirmAction({ title, text, label = 'Confirm', danger = false, 
 const NAV = [
   { section: 'Workspace' },
   { id: 'overview', label: 'Overview', href: '#/overview' },
+  { id: 'getting-started', label: 'Getting started', href: '#/getting-started' },
   { id: 'businesses', label: 'Businesses', href: '#/businesses' },
   { id: 'documents', label: 'Documents', href: '#/documents' },
   { id: 'invoices', label: 'Invoices', href: '#/invoices' },
+  { id: 'receivables', label: 'Receivables', href: '#/receivables' },
   { id: 'reconciliation', label: 'Reconciliation', href: '#/reconciliation' },
   { id: 'counterparties', label: 'Counterparties', href: '#/counterparties' },
+  { id: 'sharing', label: 'Data sharing', href: '#/sharing' },
   { section: 'Governance' },
   { id: 'trust', label: 'Trust records', href: '#/trust' },
   { id: 'audit', label: 'Audit trail', href: '#/audit' },
   { id: 'reports', label: 'Reports', href: '#/reports' },
   { id: 'integrations', label: 'Integrations', href: '#/integrations' },
+  { id: 'team', label: 'Team access', href: '#/team' },
+  { id: 'account', label: 'Account & data', href: '#/account' },
   { id: 'system', label: 'System', href: '#/system' },
 ];
 

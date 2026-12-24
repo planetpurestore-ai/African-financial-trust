@@ -10,6 +10,10 @@ import {
   getBusinessDetail,
   grantInstitutionAccess,
   listAccessGrants,
+  listInstitutions,
+  listInstitutionAccessRequests,
+  requestInstitutionAccess,
+  updateAccessGrant,
   listBusinesses,
   listHistory,
   recordVerification,
@@ -50,6 +54,22 @@ router.post(
     const input = parse(createBusinessSchema, req.body);
     const business = await createBusiness(req.auth, input, { ip: req.ip });
     res.status(201).json({ data: business });
+  }),
+);
+
+router.get(
+  '/institutions',
+  requireRole('business_admin', 'system_admin'),
+  asyncHandler(async (_req, res) => {
+    res.json({ data: await listInstitutions() });
+  }),
+);
+
+router.get(
+  '/access-requests',
+  requireRole('institution_admin', 'institution_analyst'),
+  asyncHandler(async (req, res) => {
+    res.json({ data: await listInstitutionAccessRequests(req.auth) });
   }),
 );
 
@@ -120,6 +140,21 @@ const grantSchema = z.object({
   expiresAt: z.string().datetime().optional().nullable(),
 });
 
+const accessRequestSchema = z.object({
+  scopes: z.array(z.enum(['trust_record.read', 'documents.read', 'invoices.read', 'reconciliation.read'])).min(1),
+  purpose: z.string().trim().max(255).optional().nullable(),
+  expiresAt: z.string().datetime().optional().nullable(),
+});
+
+router.post(
+  '/:id/access-requests',
+  requireRole('institution_admin', 'institution_analyst'),
+  asyncHandler(async (req, res) => {
+    const input = parse(accessRequestSchema, req.body);
+    res.status(201).json({ data: await requestInstitutionAccess(req.auth, req.params.id, input, { ip: req.ip }) });
+  }),
+);
+
 router.get(
   '/:id/access-grants',
   requireRole('business_admin', 'system_admin'),
@@ -138,6 +173,15 @@ router.post(
     if (!access) throw notFound('Business not found');
     const input = parse(grantSchema, req.body);
     res.status(201).json({ data: await grantInstitutionAccess(req.auth, req.params.id, input, { ip: req.ip }) });
+  }),
+);
+
+router.patch(
+  '/access-grants/:grantId',
+  requireRole('business_admin', 'system_admin'),
+  asyncHandler(async (req, res) => {
+    const input = parse(z.object({ status: z.enum(['active', 'revoked']) }), req.body);
+    res.json({ data: await updateAccessGrant(req.auth, req.params.grantId, input.status, { ip: req.ip }) });
   }),
 );
 

@@ -204,7 +204,16 @@ export async function listUsers(auth) {
   return rows;
 }
 
+function assertAssignableRole(auth, role) {
+  if (auth.role === 'system_admin' || auth.org.orgType === 'platform') return;
+  const allowed = auth.org.orgType === 'business'
+    ? ['business_admin', 'business_user', 'auditor']
+    : ['institution_admin', 'institution_analyst', 'auditor'];
+  if (!allowed.includes(role)) throw forbidden('Your organisation cannot assign that role');
+}
+
 export async function createUser(auth, input) {
+  assertAssignableRole(auth, input.role);
   return withTransaction(async (conn) => {
     const [existing] = await conn.query('SELECT id FROM users WHERE email = ?', [input.email.toLowerCase()]);
     if (existing.length) throw badRequest('A user with that email already exists', { field: 'email' });
@@ -227,6 +236,7 @@ export async function createUser(auth, input) {
 }
 
 export async function createInvitation(auth, input) {
+  assertAssignableRole(auth, input.role);
   return withTransaction(async (conn) => {
     const email = input.email.toLowerCase().trim();
     const [existing] = await conn.query('SELECT id FROM users WHERE email = ?', [email]);
@@ -288,6 +298,7 @@ export async function activateInvitation({ token, password, fullName }) {
 }
 
 export async function updateUser(auth, userId, input) {
+  if (input.role) assertAssignableRole(auth, input.role);
   return withTransaction(async (conn) => {
     const [rows] = await conn.query('SELECT * FROM users WHERE id = ? AND org_id = ? FOR UPDATE', [userId, auth.org.id]);
     const user = rows[0];

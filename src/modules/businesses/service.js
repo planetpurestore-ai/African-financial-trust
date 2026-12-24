@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { many, one, withTransaction } from '../../db/pool.js';
 import { writeAudit } from '../../lib/audit.js';
-import { badRequest, notFound } from '../../lib/errors.js';
+import { badRequest, forbidden, notFound } from '../../lib/errors.js';
 import { ulid } from '../../lib/ids.js';
 import { countryCode, email, isoDate } from '../../lib/validate.js';
 import { businessScopeSql } from './access.js';
@@ -254,6 +254,22 @@ export async function updateBusiness(auth, id, input, ctx = {}) {
       ...changes.map((c) => c.next),
       id,
     ]);
+    const registrationChange = changes.find((change) => change.field === 'registration_number');
+    const taxChange = changes.find((change) => change.field === 'tax_id');
+    if (registrationChange || taxChange) {
+      const [profiles] = await conn.query('SELECT registration_label, tax_label FROM country_profiles WHERE country_code = ?', [business.country_code]);
+      const profile = profiles[0] || {};
+      for (const [change, type, label] of [[registrationChange, 'registration_number', profile.registration_label], [taxChange, 'tax_id', profile.tax_label]]) {
+        if (!change) continue;
+        await conn.query('DELETE FROM business_identifiers WHERE business_id = ? AND identifier_type = ?', [id, type]);
+        if (change.next) {
+          await conn.query(
+            "INSERT INTO business_identifiers (id, business_id, identifier_type, value, issuing_authority, country_code, status) VALUES (?, ?, ?, ?, ?, ?, 'self_declared')",
+            [ulid(), id, type, change.next, label || type, business.country_code],
+          );
+        }
+      }
+    }
     for (const change of changes) {
       await conn.query(
         'INSERT INTO business_history (id, business_id, field_name, old_value, new_value, reason, changed_by) VALUES (?, ?, ?, ?, ?, ?, ?)',
@@ -314,6 +330,9 @@ export async function recordVerification(auth, id, input, ctx = {}) {
 }
 
 export async function grantInstitutionAccess(auth, businessId, input, ctx = {}) {
+  if (input.expiresAt && new Date(input.expiresAt) <= new Date()) throw badRequest('Access expiry must be in the future');
+  const institution = await one('SELECT org_type, status FROM organisations WHERE id = ?', [input.institutionOrgId]);
+  if (!institution || institution.org_type !== 'institution' || institution.status !== 'active') throw badRequest('Select an active institution organisation');
   return withTransaction(async (conn) => {
     const id = ulid();
     await conn.query(
@@ -331,8 +350,13 @@ export async function grantInstitutionAccess(auth, businessId, input, ctx = {}) 
       metadata: { institution_org_id: input.institutionOrgId, scopes: input.scopes },
       ip: ctx.ip,
     });
-    return one('SELECT * FROM access_grants WHERE id = ?', [id]);
+    const [createdRows] = await conn.query('SELECT * FROM access_grants WHERE id = ?', [id]);
+    return createdRows[0];
   });
+}
+
+export async function listInstitutions() {
+  return many(`SELECT id, name, country_code FROM organisations WHERE org_type = 'institution' AND status = 'active' ORDER BY name`);
 }
 
 export async function listAccessGrants(businessId) {
@@ -349,6 +373,8 @@ export async function revokeAccessGrant(auth, grantId, ctx = {}) {
     const [rows] = await conn.query('SELECT * FROM access_grants WHERE id = ? FOR UPDATE', [grantId]);
     const grant = rows[0];
     if (!grant) throw notFound('Access grant not found');
+    const [businessRows] = await conn.query('SELECT owner_org_id FROM businesses WHERE id = ?', [grant.business_id]);
+    if (!businessRows[0] || (auth.role !== 'system_admin' && businessRows[0].owner_org_id !== auth.org.id)) throw notFound('Access grant not found');
     await conn.query("UPDATE access_grants SET status = 'revoked', revoked_at = NOW(3) WHERE id = ?", [grantId]);
     await writeAudit(conn, {
       orgId: auth.org.id,
@@ -362,4 +388,77 @@ export async function revokeAccessGrant(auth, grantId, ctx = {}) {
     });
     return { id: grantId, status: 'revoked' };
   });
+}
+
+
+export async function updateAccessGrant(auth, grantId, status, ctx = {}) {
+  return withTransaction(async (conn) => {
+    const [rows] = await conn.query('SELECT * FROM access_grants WHERE id = ? FOR UPDATE', [grantId]);
+    const grant = rows[0];
+    if (!grant) throw notFound('Access grant not found');
+    const [businessRows] = await conn.query('SELECT owner_org_id FROM businesses WHERE id = ?', [grant.business_id]);
+    if (!businessRows[0] || (auth.role !== 'system_admin' && businessRows[0].owner_org_id !== auth.org.id)) throw notFound('Access grant not found');
+    if (status === 'active' && grant.status !== 'pending') throw badRequest('Only pending access requests can be approved');
+    if (status === 'revoked' && !['pending', 'active'].includes(grant.status)) throw badRequest('Only pending or active access can be declined or revoked');
+    await conn.query(
+      "UPDATE access_grants SET status = ?, revoked_at = IF(? = 'revoked', NOW(3), NULL), granted_by_user_id = IF(? = 'active', ?, granted_by_user_id) WHERE id = ?",
+      [status, status, status, auth.user?.id ?? null, grantId],
+    );
+    await writeAudit(conn, {
+      orgId: auth.org.id,
+      actorType: auth.type,
+      actorId: auth.user?.id ?? auth.apiKeyId,
+      action: status === 'active' ? 'access_grant.approved' : 'access_grant.revoked',
+      entityType: 'business',
+      entityId: grant.business_id,
+      metadata: { grant_id: grantId, institution_org_id: grant.institution_org_id, status },
+      ip: ctx.ip,
+    });
+    const [updatedRows] = await conn.query('SELECT * FROM access_grants WHERE id = ?', [grantId]);
+    return updatedRows[0];
+  });
+}
+
+
+export async function requestInstitutionAccess(auth, businessId, input, ctx = {}) {
+  if (auth.org.orgType !== 'institution') throw forbidden('Only an institution can request business access');
+  if (input.expiresAt && new Date(input.expiresAt) <= new Date()) throw badRequest('Requested access expiry must be in the future');
+  return withTransaction(async (conn) => {
+    const [businessRows] = await conn.query('SELECT id FROM businesses WHERE id = ? FOR UPDATE', [businessId]);
+    if (!businessRows[0]) throw notFound('Business not found');
+    const [existingRows] = await conn.query(
+      "SELECT id, status FROM access_grants WHERE business_id = ? AND institution_org_id = ? AND status IN ('active','pending') AND (expires_at IS NULL OR expires_at > NOW(3)) LIMIT 1 FOR UPDATE",
+      [businessId, auth.org.id],
+    );
+    if (existingRows[0]?.status === 'active') throw badRequest('Your institution already has active access');
+    if (existingRows[0]?.status === 'pending') throw badRequest('An access request is already pending');
+    const id = ulid();
+    await conn.query(
+      "INSERT INTO access_grants (id, business_id, institution_org_id, scopes, status, purpose, expires_at) VALUES (?, ?, ?, ?, 'pending', ?, ?)",
+      [id, businessId, auth.org.id, JSON.stringify(input.scopes), input.purpose ?? null, input.expiresAt ?? null],
+    );
+    await writeAudit(conn, {
+      orgId: auth.org.id,
+      actorType: auth.type,
+      actorId: auth.user?.id ?? auth.apiKeyId,
+      action: 'access_grant.requested',
+      entityType: 'business',
+      entityId: businessId,
+      metadata: { scopes: input.scopes, purpose: input.purpose ?? null },
+      ip: ctx.ip,
+    });
+    const [created] = await conn.query('SELECT * FROM access_grants WHERE id = ?', [id]);
+    return created[0];
+  });
+}
+
+
+export async function listInstitutionAccessRequests(auth) {
+  if (auth.org.orgType !== 'institution') throw forbidden('Only institution organisations can view their access requests');
+  return many(
+    `SELECT g.*, b.legal_name AS business_name, b.country_code
+       FROM access_grants g JOIN businesses b ON b.id = g.business_id
+      WHERE g.institution_org_id = ? ORDER BY g.created_at DESC LIMIT 200`,
+    [auth.org.id],
+  );
 }

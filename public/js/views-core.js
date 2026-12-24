@@ -5,6 +5,7 @@ import {
   provenanceLabel, empty, errorPanel, openModal, toast, navigate, requireBusiness, businessChooser,
   setCrumbs, setActiveNav,
 } from './core.js?v=20261125-2';
+import { createDraftInvoiceFromDocument, editBusinessProfile } from './views-sme.js?v=20261224-1';
 
 /* --------------------------------------------------------------- shared */
 
@@ -373,6 +374,7 @@ function renderProfileTab(body, business, trust, history) {
               <dt>Owner</dt><dd>${esc(business.owner_org_name || '—')}</dd>
               <dt>Verified</dt><dd>${business.verified_at ? `${fmtDate(business.verified_at)} · ${esc(titleCase(business.verification_method || ''))}` : 'Not independently verified'}</dd>
             </dl>
+            ${canWrite() ? `<button class="btn btn-sm" style="margin-top:14px" data-action="edit-business-profile">Edit business profile</button>` : ''}
             ${isAdmin() ? `<button class="btn btn-sm" style="margin-top:14px" data-action="record-verification">Record verification decision</button>` : ''}
           </div>
         </div>
@@ -438,6 +440,8 @@ function renderProfileTab(body, business, trust, history) {
     a.click();
     URL.revokeObjectURL(a.href);
   });
+  const edit = body.querySelector('[data-action="edit-business-profile"]');
+  if (edit) edit.addEventListener('click', () => editBusinessProfile(business));
   const record = body.querySelector('[data-action="record-verification"]');
   if (record) record.addEventListener('click', () => verificationModal(business));
 }
@@ -536,14 +540,20 @@ export function uploadModal(businessId) {
     title: 'Upload a source document',
     subtitle: 'PDF, PNG, JPEG, CSV or XLSX. Files are hashed, stored privately and deduplicated by content.',
     submitLabel: 'Upload and extract',
-    body: `<label class="field"><span>File</span><input type="file" name="file" required accept=".pdf,.png,.jpg,.jpeg,.csv,.xlsx,.xls"></label>
+    body: `<label class="field"><span>File</span><input type="file" name="file" required multiple accept=".pdf,.png,.jpg,.jpeg,.csv,.xlsx,.xls"></label>
       <div class="notice info" style="margin-top:6px"><span>Extraction reads text and tabular content. It does not verify the document; fields must be reviewed before use.</span></div>`,
     onSubmit: async (fd) => {
-      const form = new FormData();
-      form.append('file', fd.get('file'));
-      form.append('businessId', businessId);
-      const result = (await api('/documents', { method: 'POST', form })).data;
-      toast(result.duplicate ? 'Document already held; duplicate recorded.' : 'Document uploaded and queued for extraction.');
+      const files = fd.getAll('file').filter(file => file && file.size);
+      if (!files.length) throw new Error('Choose at least one file.');
+      let uploaded = 0, duplicates = 0;
+      for (const file of files) {
+        const form = new FormData();
+        form.append('file', file);
+        form.append('businessId', businessId);
+        const result = (await api('/documents', { method: 'POST', form })).data;
+        if (result.duplicate) duplicates += 1; else uploaded += 1;
+      }
+      toast(`${uploaded} document(s) uploaded; ${duplicates} duplicate(s) detected.`);
       window.dispatchEvent(new HashChangeEvent('hashchange'));
     },
   });
@@ -578,6 +588,7 @@ export async function documentModal(id, businessId) {
         </dl>
         <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
           <a class="btn btn-sm" href="/api/v1/documents/${doc.id}/file" target="_blank" rel="noopener">Open original</a>
+          ${canWrite() && doc.doc_type === "invoice" ? `<button class="btn btn-sm btn-primary" data-action="draft-invoice">Create draft invoice</button>` : ''}
           ${canWrite() ? `<button class="btn btn-sm" data-action="reprocess">Re-run extraction</button>` : ''}
         </div>
       </div>
@@ -585,6 +596,7 @@ export async function documentModal(id, businessId) {
     footer: '',
   });
   const root = document.getElementById('modal-root');
+  root.querySelector('[data-action="draft-invoice"]')?.addEventListener('click', () => createDraftInvoiceFromDocument(doc, businessId));
   root.querySelector('[data-action="reprocess"]')?.addEventListener('click', async (event) => {
     event.target.disabled = true;
     try {
