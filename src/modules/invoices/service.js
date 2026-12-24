@@ -27,7 +27,8 @@ export const createInvoiceSchema = z.object({
   poNumber: z.string().trim().max(120).optional().nullable(),
   description: z.string().trim().max(500).optional().nullable(),
   documentId: z.string().length(26).optional().nullable(),
-  lines: z.array(lineSchema).max(500).optional(),\n  status: z.enum(['draft', 'issued']).optional(),
+  lines: z.array(lineSchema).max(500).optional(),
+  status: z.enum(['draft', 'issued']).optional(),
 });
 
 function money(n) {
