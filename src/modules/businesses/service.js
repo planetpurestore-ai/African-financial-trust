@@ -433,3 +433,14 @@ export async function requestInstitutionAccess(auth, businessId, input, ctx = {}
     return created[0];
   });
 }
+
+
+export async function listInstitutionAccessRequests(auth) {
+  if (auth.org.orgType !== 'institution') throw forbidden('Only institution organisations can view their access requests');
+  return many(
+    `SELECT g.*, b.legal_name AS business_name, b.country_code
+       FROM access_grants g JOIN businesses b ON b.id = g.business_id
+      WHERE g.institution_org_id = ? ORDER BY g.created_at DESC LIMIT 200`,
+    [auth.org.id],
+  );
+}
