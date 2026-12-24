@@ -38,7 +38,8 @@ export async function gettingStartedView(el) {
       api(`/documents?businessId=${selected.id}&limit=100`).then(r => r.data),
       api(`/invoices?businessId=${selected.id}&limit=100`).then(r => r.data),
     ]);
-    try { trust = (await api(`/businesses/${selected.id}/trust-record`)).data; } catch (error) { if (error.status !== 404) throw error; }\n    if (['business_admin','system_admin'].includes(state.role)) grants = await api(`/businesses/${selected.id}/access-grants`).then(r=>r.data).catch(()=>[]);
+    try { trust = (await api(`/businesses/${selected.id}/trust-record`)).data; } catch (error) { if (error.status !== 404) throw error; }
+    if (['business_admin','system_admin'].includes(state.role)) grants = await api(`/businesses/${selected.id}/access-grants`).then(r=>r.data).catch(()=>[]);
   }
   const profile = detail || {};
   const profileFields = ['legal_name','country_code','registration_number','tax_id','industry','address_line1','city','email'];
@@ -106,7 +107,8 @@ export async function sharingView(el) {
       </tbody></table></div>
     </div>
     <div class="notice info section"><span>Institutions can only read the data categories listed in a grant. Revoking a grant stops future access through AFT; it cannot recall copies or reports the recipient previously downloaded.</span></div>`;
-  el.querySelector('[data-action="grant"]')?.addEventListener('click',()=>grantModal(business,institutions));\n  el.querySelector('[data-copy-business-id]')?.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(business.id);toast('Business record ID copied.');}catch{toast('Select and copy the ID manually.','error');}});
+  el.querySelector('[data-action="grant"]')?.addEventListener('click',()=>grantModal(business,institutions));
+  el.querySelector('[data-copy-business-id]')?.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(business.id);toast('Business record ID copied.');}catch{toast('Select and copy the ID manually.','error');}});
   el.querySelectorAll('[data-approve]').forEach(b=>b.addEventListener('click',()=>updateGrant(b.dataset.approve,'active')));
   el.querySelectorAll('[data-revoke]').forEach(b=>b.addEventListener('click',()=>updateGrant(b.dataset.revoke,'revoked')));
 }
