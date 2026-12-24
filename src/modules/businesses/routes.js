@@ -11,6 +11,7 @@ import {
   grantInstitutionAccess,
   listAccessGrants,
   listInstitutions,
+  requestInstitutionAccess,
   updateAccessGrant,
   listBusinesses,
   listHistory,
@@ -130,6 +131,15 @@ const grantSchema = z.object({
   purpose: z.string().trim().max(255).optional().nullable(),
   expiresAt: z.string().datetime().optional().nullable(),
 });
+
+router.post(
+  '/:id/access-requests',
+  requireRole('institution_admin', 'institution_analyst'),
+  asyncHandler(async (req, res) => {
+    const input = parse(grantSchema, req.body);
+    res.status(201).json({ data: await requestInstitutionAccess(req.auth, req.params.id, input, { ip: req.ip }) });
+  }),
+);
 
 router.get(
   '/:id/access-grants',
