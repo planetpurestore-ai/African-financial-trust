@@ -314,6 +314,7 @@ export async function recordVerification(auth, id, input, ctx = {}) {
 }
 
 export async function grantInstitutionAccess(auth, businessId, input, ctx = {}) {
+  if (input.expiresAt && new Date(input.expiresAt) <= new Date()) throw badRequest('Access expiry must be in the future');
   const institution = await one('SELECT org_type, status FROM organisations WHERE id = ?', [input.institutionOrgId]);
   if (!institution || institution.org_type !== 'institution' || institution.status !== 'active') throw badRequest('Select an active institution organisation');
   return withTransaction(async (conn) => {
@@ -403,6 +404,7 @@ export async function updateAccessGrant(auth, grantId, status, ctx = {}) {
 
 export async function requestInstitutionAccess(auth, businessId, input, ctx = {}) {
   if (auth.org.orgType !== 'institution') throw forbidden('Only an institution can request business access');
+  if (input.expiresAt && new Date(input.expiresAt) <= new Date()) throw badRequest('Requested access expiry must be in the future');
   return withTransaction(async (conn) => {
     const [businessRows] = await conn.query('SELECT id FROM businesses WHERE id = ? FOR UPDATE', [businessId]);
     if (!businessRows[0]) throw notFound('Business not found');
