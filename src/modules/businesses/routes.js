@@ -10,6 +10,8 @@ import {
   getBusinessDetail,
   grantInstitutionAccess,
   listAccessGrants,
+  listInstitutions,
+  updateAccessGrant,
   listBusinesses,
   listHistory,
   listCountryProfiles,
@@ -43,7 +45,7 @@ router.get(
   }),
 );
 
-router.get('/country-profiles', asyncHandler(async (_req, res) => {
+router.get('/institutions', requireRole('business_admin', 'system_admin'), asyncHandler(async (_req, res) => {\n  res.json({ data: await listInstitutions() });\n}));\n\nrouter.get('/country-profiles', asyncHandler(async (_req, res) => {
   res.json({ data: await listCountryProfiles() });
 }));
 
