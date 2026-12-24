@@ -143,6 +143,45 @@ export async function accountView(el) {
   el.querySelector('[data-action="export"]').addEventListener('click',async event=>{const button=event.currentTarget;button.disabled=true;button.textContent='Preparing export…';try{const records=[];for(const b of businesses){const [profile,docs,invoices,counterparties,transactions]=await Promise.all([api(`/businesses/${b.id}`).then(r=>r.data),api(`/documents?businessId=${b.id}&limit=100`).then(r=>r.data),api(`/invoices?businessId=${b.id}&limit=100`).then(r=>r.data),api(`/counterparties?businessId=${b.id}`).then(r=>r.data),api(`/transactions?businessId=${b.id}&limit=100`).then(r=>r.data).catch(()=>[])]);records.push({business:profile,documents:docs,invoices,counterparties,transactions});}downloadJson(`aft-data-export-${new Date().toISOString().slice(0,10)}.json`,{exported_at:new Date().toISOString(),organisation:state.org?.name,records});toast('Data export prepared.');}catch(e){toast(`Export incomplete: ${e.message}`,'error');}finally{button.disabled=false;button.textContent='Prepare data export';}});
 }
 
+
+export function editBusinessProfile(business) {
+  openModal({title:'Edit business profile',subtitle:'Changes are versioned in the business history and may reduce an existing verification status until reassessed.',submitLabel:'Save profile',wide:true,body:`<div class="form-grid">
+    <label class="field span2"><span>Legal name</span><input name="legalName" required maxlength="255" value="${esc(business.legal_name)}"></label>
+    <label class="field"><span>Trading name</span><input name="tradingName" maxlength="255" value="${esc(business.trading_name||'')}"></label>
+    <label class="field"><span>Registration number</span><input name="registrationNumber" maxlength="120" value="${esc(business.registration_number||'')}"></label>
+    <label class="field"><span>Tax ID</span><input name="taxId" maxlength="120" value="${esc(business.tax_id||'')}"></label>
+    <label class="field"><span>Industry</span><input name="industry" maxlength="120" value="${esc(business.industry||'')}"></label>
+    <label class="field"><span>City</span><input name="city" maxlength="120" value="${esc(business.city||'')}"></label>
+    <label class="field"><span>Region</span><input name="region" maxlength="120" value="${esc(business.region||'')}"></label>
+    <label class="field span2"><span>Address</span><input name="addressLine1" maxlength="255" value="${esc(business.address_line1||'')}"></label>
+    <label class="field"><span>Contact email</span><input name="email" type="email" maxlength="255" value="${esc(business.email||'')}"></label>
+    <label class="field"><span>Phone</span><input name="phone" maxlength="64" value="${esc(business.phone||'')}"></label>
+    <label class="field span2"><span>Website</span><input name="website" maxlength="255" value="${esc(business.website||'')}"></label>
+  </div><p class="small muted">Do not enter personal identity numbers or sensitive personal data in the business profile.</p>`,onSubmit:async fd=>{const body=Object.fromEntries([...fd.entries()].map(([k,v])=>[k,String(v).trim()||null]));await api(`/businesses/${business.id}`,{method:'PATCH',body});toast('Business profile updated.');navigate(`#/businesses/${business.id}`);}});
+}
+
+export async function receivablesView(el) {
+  setActiveNav('receivables');
+  setCrumbs([{label:'Trust Engine',href:'#/overview'},{label:'Receivables'}]);
+  const business=requireBusiness();
+  if(!business)return businessChooser(el,'Choose a business to review its outstanding invoices and due dates.');
+  const invoices=(await api(`/invoices?businessId=${business.id}&limit=100`)).data;
+  const today=new Date();today.setHours(0,0,0,0);
+  const outstanding=invoices.filter(i=>Number(i.balance_due)>0 && !['cancelled','draft','disputed'].includes(i.status));
+  const overdue=outstanding.filter(i=>i.due_date && new Date(i.due_date)<today);
+  const currencyGroups={};for(const i of outstanding){const c=i.currency_code||'RWF';currencyGroups[c]=(currencyGroups[c]||0)+Number(i.balance_due||0);}
+  const totals=Object.entries(currencyGroups).map(([c,v])=>`<div class="stat-line"><span>Outstanding · ${esc(c)}</span><b>${money(v,c)}</b></div>`).join('');
+  el.innerHTML=`${head('Receivables',`Track unpaid invoices, due dates and overdue balances for ${esc(business.legal_name)}.`,'<a class="btn" href="#/invoices">All invoices</a>')}
+    <div class="grid k3 section"><div class="card kpi"><div class="label">Open invoices</div><div class="value">${num(outstanding.length)}</div><div class="foot">Excludes drafts and cancelled invoices</div></div><div class="card kpi"><div class="label">Overdue invoices</div><div class="value">${num(overdue.length)}</div><div class="foot">Based on due date and current date</div></div><div class="card kpi"><div class="label">Outstanding by currency</div>${totals||'<div class="value">—</div>'}<div class="foot">Currencies are not combined</div></div></div>
+    <div class="card section"><div class="card-head"><h3>Receivables ledger</h3><span class="small muted">${invoices.length} invoice(s)</span></div><div class="table-wrap"><table class="data"><thead><tr><th>Invoice</th><th>Counterparty</th><th>Issue date</th><th>Due date</th><th>Outstanding</th><th>Status</th><th></th></tr></thead><tbody>${invoices.length?invoices.map(i=>`<tr><td class="primary">${esc(i.invoice_number)}</td><td>${esc(i.counterparty_name||'—')}</td><td class="small muted">${fmtDate(i.issue_date)}</td><td class="small ${i.due_date&&new Date(i.due_date)<today&&Number(i.balance_due)>0?'text-danger':'muted'}">${fmtDate(i.due_date)}</td><td class="num">${money(i.balance_due,i.currency_code)}</td><td>${statusChip(i.status)}</td><td class="right">${canWrite()? `<button class="btn-link" data-edit-invoice="${i.id}">Update</button>`:''}</td></tr>`).join(''):`<tr><td colspan="7">${empty('No invoices yet','Record invoices to start tracking receivables.')}</td></tr>`}</tbody></table></div></div>
+    <div class="notice info section"><span>Outstanding amounts are calculated from payment records saved in AFT. Manually entered payments are not bank-confirmed unless corroborated by imported transaction evidence and reconciliation.</span></div>`;
+  el.querySelectorAll('[data-edit-invoice]').forEach(b=>b.addEventListener('click',()=>editReceivable(invoices.find(i=>i.id===b.dataset.editInvoice))));
+}
+
+function editReceivable(invoice) {
+  openModal({title:`Update invoice ${invoice.invoice_number}`,subtitle:'Adjust its due date or administrative status. Record payments separately so the receivable balance remains evidence-based.',submitLabel:'Save changes',body:`<div class="form-grid"><label class="field"><span>Due date</span><input name="dueDate" type="date" value="${String(invoice.due_date||'').slice(0,10)}"></label><label class="field"><span>Status</span><select name="status">${['draft','issued','overdue','disputed','cancelled'].map(s=>`<option value="${s}" ${invoice.status===s?'selected':''}>${titleCase(s)}</option>`).join('')}</select></label><label class="field span2"><span>Description</span><input name="description" maxlength="500" value="${esc(invoice.description||'')}"></label></div><p class="small muted">Do not mark an invoice as paid here. Use the payment-record workflow and reconcile evidence.</p>`,onSubmit:async fd=>{await api(`/invoices/${invoice.id}`,{method:'PATCH',body:{dueDate:fd.get('dueDate')||undefined,status:fd.get('status'),description:fd.get('description')||''}});toast('Receivable updated.');navigate('#/receivables');}});
+}
+
 export async function createDraftInvoiceFromDocument(doc,businessId) {
   const fields=Object.fromEntries((doc.fields||[]).map(f=>[f.field_name,f.normalized_value??f.field_value]));
   const invoiceNumber=String(fields.invoice_number||'').trim();
