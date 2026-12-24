@@ -1,6 +1,6 @@
 import { api, state, esc, money, fmtDate, titleCase, statusChip, toast, route, startRouter, renderShell, renderRoute, setCrumbs } from './core.js?v=20261125-2';
 import { overviewView, businessesView, businessDetailView, documentsView, invoicesView } from './views-core.js?v=20261125-2';
-import { gettingStartedView, sharingView, teamView, accountView } from './views-sme.js?v=20261224-1';
+import { gettingStartedView, sharingView, teamView, accountView, receivablesView } from './views-sme.js?v=20261224-1';
 import {
   reconciliationView, counterpartiesView, integrationsView, auditView, reportsView, systemView, trustIndexView,
 } from './views-ops.js?v=20261125-2';
@@ -175,6 +175,7 @@ function registerRoutes() {
   });
   route('documents', documentsView);
   route('invoices', invoicesView);
+  route('receivables', receivablesView);
   route('reconciliation', reconciliationView);
   route('counterparties', counterpartiesView);
   route('trust', trustIndexView);
