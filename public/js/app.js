@@ -63,7 +63,7 @@ async function renderActivation(token) {
       form.hidden = true;
       const success = document.getElementById('activation-success');
       success.hidden = false;
-      success.innerHTML = `<p class="eyebrow">Account activated</p><h3>You can now sign in</h3><p class="muted">Your administrator account for ${esc(result.data.email)} is active. Return to the sign-in page to continue.</p><a class="btn btn-primary" href="/">Go to sign in</a>`;
+      success.innerHTML = `<p class="eyebrow">Account activated</p><h3>One more security step</h3><p class="muted">Your account for ${esc(result.data.email)} is active. ${result.data.verificationEmailSent ? 'Check your inbox for the email verification link before signing in.' : 'Email verification could not be sent. Use the resend-verification link on the sign-in page or contact your administrator.'}</p><a class="btn btn-primary" href="/">Continue to sign in</a>`;
     } catch (e) { error.textContent = e.message; error.hidden = false; button.disabled = false; button.textContent = 'Activate account'; }
   });
 }
