@@ -84,7 +84,9 @@ router.post(
     const input = parse(activationSchema, req.body);
     const result = await activateInvitation(input);
     const origin = config.publicOrigin || req.protocol + '://' + req.get('host');
-    const verification = await sendEmailVerificationForUserByEmail(result.email, origin);
+    let verification;
+    try { verification = await sendEmailVerificationForUserByEmail(result.email, origin); }
+    catch { verification = { sent: false }; }
     res.json({ data: { ...result, verificationEmailSent: Boolean(verification.sent) } });
   }),
 );
@@ -211,7 +213,9 @@ router.post(
     const result = await createInvitation(req.auth, input);
     const origin = config.publicOrigin || `${req.protocol}://${req.get('host')}`;
     const activationUrl = `${origin}/activate/${result.token}`;
-    const delivery = await sendInvitationEmail({ to: result.email, fullName: result.fullName, activationUrl, expiresAt: result.expiresAt });
+    let delivery;
+    try { delivery = await sendInvitationEmail({ to: result.email, fullName: result.fullName, activationUrl, expiresAt: result.expiresAt }); }
+    catch { delivery = { sent: false, reason: 'delivery_failed' }; }
     const data = delivery.sent
       ? { id: result.id, email: result.email, fullName: result.fullName, role: result.role, status: result.status, expiresAt: result.expiresAt, emailSent: true }
       : { ...result, activationUrl, emailSent: false, emailDeliveryReason: delivery.reason };
