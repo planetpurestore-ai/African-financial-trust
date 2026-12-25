@@ -3,7 +3,7 @@
 Status labels must remain distinct: implemented (code exists), configured (production service/credentials active), verified (tested in deployed environment), independently assured (reviewed by an external party).
 
 ## 1. Transactional email
-- Add provider adapter and invitation delivery; configure a verified sender domain, API key, SPF/DKIM/DMARC and monitored sender address.
+- Resend provider adapter and invitation, password-reset and email-verification messages are implemented. Configure a verified sender domain, API key, SPF/DKIM/DMARC and monitored sender address.
 - Required journeys: invitation, email verification, password reset, security alerts and delivery-failure handling.
 - Never return raw activation/reset tokens to API clients when delivery succeeds. Password-reset responses must not reveal whether an account exists.
 - Do not enable EMAIL_REQUIRED until provider credentials and sender verification are in place.
