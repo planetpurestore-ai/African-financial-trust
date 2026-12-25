@@ -14,10 +14,9 @@ async function boot() {
     renderPublicConfirmation(location.pathname.split('/').filter(Boolean)[1]);
     return;
   }
-  if (location.pathname.startsWith('/activate/')) {
-    renderActivation(location.pathname.split('/').filter(Boolean)[1]);
-    return;
-  }
+  if (location.pathname.startsWith('/activate/')) { renderActivation(location.pathname.split('/').filter(Boolean)[1]); return; }
+  if (location.pathname.startsWith('/reset-password/')) { renderPasswordReset(location.pathname.split('/').filter(Boolean)[1]); return; }
+  if (location.pathname.startsWith('/verify-email/')) { renderEmailVerification(location.pathname.split('/').filter(Boolean)[1]); return; }
   try {
     const me = (await api('/auth/me')).data;
     await enterApp(me);
@@ -69,9 +68,21 @@ async function renderActivation(token) {
   });
 }
 
+async function renderPasswordReset(token) {
+ document.body.innerHTML = `<div class="login" style="grid-template-columns:1fr;min-height:100vh"><div style="max-width:560px;margin:0 auto;padding:48px 20px;width:100%"><div class="brand-lockup" style="margin-bottom:28px"><div class="brand-mark" style="border-color:#c69a43;color:#c69a43">AFT</div><div><div class="brand-name">African Financial Trust</div><div class="brand-sub">Trust Engine</div></div></div><div class="card pad"><p class="eyebrow">Account recovery</p><h2>Choose a new password</h2><form id="reset-form" class="login-form"><label class="field"><span>New password</span><input name="password" type="password" minlength="14" autocomplete="new-password" required></label><label class="field"><span>Confirm password</span><input name="confirm" type="password" minlength="14" autocomplete="new-password" required></label><div class="login-error" id="reset-error" role="alert" hidden></div><button class="btn btn-primary btn-block" type="submit">Reset password</button></form><div id="reset-success" hidden></div></div></div></div>`;
+ const form=document.getElementById('reset-form'),error=document.getElementById('reset-error');
+ form.addEventListener('submit',async(event)=>{event.preventDefault();error.hidden=true;if(form.password.value!==form.confirm.value){error.textContent='Passwords do not match.';error.hidden=false;return;}const button=form.querySelector('button');button.disabled=true;button.textContent='Updating…';try{await api('/auth/reset-password',{method:'POST',body:{token,password:form.password.value,confirmPassword:form.confirm.value}});form.hidden=true;const success=document.getElementById('reset-success');success.hidden=false;success.innerHTML='<p class="eyebrow">Password updated</p><p>Your password has been reset and existing sessions revoked.</p><a class="btn btn-primary" href="/">Return to sign in</a>';}catch(e){error.textContent=e.message;error.hidden=false;button.disabled=false;button.textContent='Reset password';}});
+}
+async function renderEmailVerification(token) {
+ document.body.innerHTML='<div class="login" style="grid-template-columns:1fr;min-height:100vh"><div style="max-width:560px;margin:0 auto;padding:48px 20px;width:100%"><div class="card pad"><p class="eyebrow">Email verification</p><h2>Verifying your email address…</h2><div id="verify-result" class="muted">Please wait.</div></div></div></div>';
+ const result=document.getElementById('verify-result');try{await api('/auth/verify-email',{method:'POST',body:{token}});result.innerHTML='Your email address has been verified. <a href="/">Return to sign in</a>';}catch(e){result.textContent=e.message;}
+}
+
 function showLogin() {
   $('boot').hidden = true;
   $('login-screen').hidden = false;
+  $('forgot-password-link')?.addEventListener('click', async (event) => { event.preventDefault(); const address = $('login-form').email.value.trim() || window.prompt('Enter the email address for your AFT account'); if (!address) return; try { await api('/auth/forgot-password', { method: 'POST', body: { email: address } }); toast('If an active account exists, reset instructions will be sent.'); } catch (e) { toast(e.message, 'error'); } });
+  $('resend-verification-link')?.addEventListener('click', async (event) => { event.preventDefault(); const address = $('login-form').email.value.trim() || window.prompt('Enter the email address to verify'); if (!address) return; try { await api('/auth/resend-verification', { method: 'POST', body: { email: address } }); toast('If verification is available, an email will be sent.'); } catch (e) { toast('Unable to send verification email.', 'error'); } });
   $('login-form').addEventListener('submit', async (event) => {
     event.preventDefault();
     const form = event.currentTarget;
