@@ -46,6 +46,7 @@ export const config = {
     'image/tiff',
     'text/plain',
   ],
+  rateLimitStore: { url: (process.env.UPSTASH_REDIS_REST_URL || '').replace(/\/$/, ''), token: process.env.UPSTASH_REDIS_REST_TOKEN || '', required: bool(process.env.UPSTASH_REDIS_REQUIRED, false) },
   rateLimit: {
     windowMs: int(process.env.RATE_LIMIT_WINDOW_MS, 60_000),
     max: int(process.env.RATE_LIMIT_MAX, 300),
@@ -67,6 +68,7 @@ export function assertRuntimeConfig() {
   if (config.env === 'production' && config.email.required && (!config.email.apiKey || !config.email.from)) problems.push('RESEND_API_KEY and EMAIL_FROM are required when EMAIL_REQUIRED=true');
   if (config.env === 'production' && config.uploadScanner.required && !config.uploadScanner.host) problems.push('UPLOAD_SCANNER_HOST is required when UPLOAD_SCAN_REQUIRED=true');
   if (config.env === 'production' && !config.publicOrigin) problems.push('PUBLIC_ORIGIN must be set in production');
+  if (config.rateLimitStore.required && (!config.rateLimitStore.url || !config.rateLimitStore.token)) problems.push('UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN are required when UPSTASH_REDIS_REQUIRED=true');
   if (config.env === 'production' && !process.env.APP_ENCRYPTION_KEY && !process.env.MANUS_JWT_SECRET) {
     problems.push('APP_ENCRYPTION_KEY (or MANUS_JWT_SECRET as key material) is required in production');
   }
