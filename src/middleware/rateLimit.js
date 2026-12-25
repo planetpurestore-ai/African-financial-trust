@@ -14,15 +14,15 @@ async function hitShared(key,windowMs){
     return hit(key,windowMs);
   }
   const redisKey='aft:rate:'+createHash('sha256').update(String(key)).digest('hex');
-  const script="local n=redis.call('INCR',KEYS[1]); if n==1 then redis.call('PEXPIRE',KEYS[1],ARGV[1]); end; return n";
+  const script="local n=redis.call('INCR',KEYS[1]); if n==1 then redis.call('PEXPIRE',KEYS[1],ARGV[1]); end; return {n,redis.call('PTTL',KEYS[1])}";
   const response=await fetch(config.rateLimitStore.url.replace(/\/$/,'')+'/pipeline',{
     method:'POST',headers:{authorization:'Bearer '+config.rateLimitStore.token,'content-type':'application/json'},
     body:JSON.stringify([['EVAL',script,'1',redisKey,String(windowMs)]]),signal:AbortSignal.timeout(3000),
   });
   if(!response.ok)throw new Error('Shared rate-limit service returned HTTP '+response.status);
-  const payload=await response.json();const count=Number(payload?.[0]?.result);
-  if(!Number.isFinite(count)||count<1)throw new Error('Shared rate-limit service returned an invalid response');
-  return {count,reset:Date.now()+windowMs};
+  const payload=await response.json();const result=payload?.[0]?.result;const count=Number(result?.[0]);const ttl=Number(result?.[1]);
+  if(!Number.isFinite(count)||count<1||!Number.isFinite(ttl))throw new Error('Shared rate-limit service returned an invalid response');
+  return {count,reset:Date.now()+Math.max(ttl,0)};
 }
 setInterval(()=>{const now=Date.now();for(const [key,bucket] of buckets)if(bucket.reset<=now)buckets.delete(key);},60_000).unref();
 
