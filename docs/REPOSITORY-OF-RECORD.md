@@ -8,7 +8,9 @@ The sole authoritative source repository for African Financial Trust is:
 
 - Repository: https://github.com/planetpurestore-ai/African-financial-trust
 - Default branch: `main`
-- Trust Engine application: `trust-engine/`
+- Trust Engine source repository: this repository's `main` branch.
+- Application files currently exist at both the repository root and under `trust-engine/`; the checked `package.json`, `Dockerfile`, `src/server.js` and `.env.example` have identical Git blob SHAs in both locations. Treat these as mirrored copies, not separate applications. Keep them synchronised until the Manus build context is confirmed.
+- The deployment guide specifies the repository-root Dockerfile as the container entry point; do not change the Manus build root or remove either copy without checking the actual Manus project configuration.
 - Public landing page source: repository root
 - Trust Engine live URL recorded by the project: https://aftengine-dgfbrcn2.manus.space
 - Landing page: https://africanfinancialtrust.pages.dev/
@@ -17,7 +19,7 @@ The production-readiness work and SME workflow work were merged into this reposi
 
 ## Status of the similarly named repository
 
-https://github.com/planetpurestore-ai/African-financial-trust-engine is a historical Python/FastAPI prototype. Its README describes SQLite/PostgreSQL-era prototype routes and its default branch is not the source used by the current Node.js/Express + MySQL Trust Engine in `trust-engine/`.
+https://github.com/planetpurestore-ai/African-financial-trust-engine is a historical Python/FastAPI prototype. Its README describes SQLite/PostgreSQL-era prototype routes and its default branch is not the source used by the current Node.js/Express + MySQL Trust Engine in the canonical repository.
 
 It must not be treated as the current production codebase. Do not merge its Python application into the canonical Node application, and do not deploy it as a replacement for the Manus-hosted Trust Engine. Keep it available as historical reference until the owner explicitly decides to archive or delete it.
 
@@ -30,7 +32,7 @@ It must not be treated as the current production codebase. Do not merge its Pyth
 
 ## Deployment rule from now on
 
-1. Make application changes in `planetpurestore-ai/African-financial-trust`, under `trust-engine/`.
+1. Make application changes in `planetpurestore-ai/African-financial-trust` on `main` through reviewed branches/PRs. Keep the root and `trust-engine/` mirrored application files identical; use the repository's deployment guide to preserve the current build context.
 2. Run the repository's CI and review the exact commit intended for release.
 3. Publish that exact reviewed checkpoint through the Manus project, using its established container and managed TiDB configuration.
 4. Verify the live `/health`, `/ready`, login, document upload/scan, and representative SME-to-institution workflows after publication.
