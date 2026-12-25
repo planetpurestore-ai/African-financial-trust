@@ -30,8 +30,8 @@ export const config = {
   sessionHours: int(process.env.SESSION_HOURS, 12),
   cookieSecure: bool(process.env.COOKIE_SECURE, process.env.NODE_ENV === 'production'),
   maxUploadBytes: int(process.env.MAX_UPLOAD_MB, 25) * 1024 * 1024,
-  email: { apiKey: process.env.RESEND_API_KEY || '', from: process.env.EMAIL_FROM || '', required: bool(process.env.EMAIL_REQUIRED, false), timeoutMs: int(process.env.EMAIL_TIMEOUT_MS, 10000) },
-  uploadScanner: { host: process.env.UPLOAD_SCANNER_HOST || '', port: int(process.env.UPLOAD_SCANNER_PORT, 3310), required: bool(process.env.UPLOAD_SCAN_REQUIRED, false), timeoutMs: int(process.env.UPLOAD_SCAN_TIMEOUT_MS, 15000) },
+  email: { apiKey: process.env.RESEND_API_KEY || '', from: process.env.EMAIL_FROM || '', required: bool(process.env.EMAIL_REQUIRED, process.env.NODE_ENV === 'production'), timeoutMs: int(process.env.EMAIL_TIMEOUT_MS, 10000) },
+  uploadScanner: { host: process.env.UPLOAD_SCANNER_HOST || '', port: int(process.env.UPLOAD_SCANNER_PORT, 3310), required: bool(process.env.UPLOAD_SCAN_REQUIRED, process.env.NODE_ENV === 'production'), timeoutMs: int(process.env.UPLOAD_SCAN_TIMEOUT_MS, 15000) },
   trustedProxyHops: int(process.env.TRUST_PROXY_HOPS, 1),
   requestTimeoutMs: int(process.env.HTTP_REQUEST_TIMEOUT_MS, 30000),
   allowedUploadTypes: [
