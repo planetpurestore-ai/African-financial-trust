@@ -5,7 +5,7 @@
 - EMAIL_REQUIRED and UPLOAD_SCAN_REQUIRED default to true in production. Do not disable these as a shortcut.
 - ClamAV clamd must be reachable over a private network only. Confirm signature database updates and service health.
 - Set TRUST_PROXY_HOPS to the actual reverse-proxy topology; never trust arbitrary forwarded headers.
-- Keep API replicas at one while rate limiting is process-local, or add shared Cloudflare/WAF rate limiting before scaling horizontally.
+- A shared Upstash Redis REST limiter is now supported via UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN. Configure UPSTASH_REDIS_REQUIRED=true to fail closed if shared limiting is unavailable. Until configured, rate limiting remains process-local; keep one API replica or add shared Cloudflare/WAF rate limiting before scaling horizontally.
 
 ## Operational monitoring
 Alert on repeated 5xx responses, failed logins, lockouts, email-provider failures, scanner unavailability/detections, failed extraction jobs, database pool saturation, audit-chain verification failures and unusual export volume. Logs must include request IDs but must not contain passwords, raw tokens, API keys or document contents.
