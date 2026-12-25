@@ -22,6 +22,7 @@ import {
   verifyMfaChallenge,
   updateUser,
 } from './service.js';
+import { sendInvitationEmail } from '../../lib/email.js';
 import { email } from '../../lib/validate.js';
 
 const router = Router();
@@ -179,7 +180,12 @@ router.post(
     }
     const result = await createInvitation(req.auth, input);
     const origin = config.publicOrigin || `${req.protocol}://${req.get('host')}`;
-    res.status(201).json({ data: { ...result, activationUrl: `${origin}/activate/${result.token}` } });
+    const activationUrl = `${origin}/activate/${result.token}`;
+    const delivery = await sendInvitationEmail({ to: result.email, fullName: result.fullName, activationUrl, expiresAt: result.expiresAt });
+    const data = delivery.sent
+      ? { id: result.id, email: result.email, fullName: result.fullName, role: result.role, status: result.status, expiresAt: result.expiresAt, emailSent: true }
+      : { ...result, activationUrl, emailSent: false, emailDeliveryReason: delivery.reason };
+    res.status(201).json({ data });
   }),
 );
 
