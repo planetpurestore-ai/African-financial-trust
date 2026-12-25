@@ -14,7 +14,7 @@ import { rateLimit } from './middleware/rateLimit.js';
 
 export function createApp() {
   const app = express();
-  app.set('trust proxy', 1);
+  app.set('trust proxy', config.trustedProxyHops);
   app.disable('x-powered-by');
   app.use(requestId);
 
@@ -119,6 +119,10 @@ export async function start() {
   const server = app.listen(config.port, '0.0.0.0', () => {
     logger.info('server listening', { port: config.port, env: config.env });
   });
+
+  server.requestTimeout = config.requestTimeoutMs;
+  server.headersTimeout = Math.max(config.requestTimeoutMs + 5000, 10000);
+  server.keepAliveTimeout = 5000;
 
   const shutdown = async (signal) => {
     logger.info('shutting down', { signal });
