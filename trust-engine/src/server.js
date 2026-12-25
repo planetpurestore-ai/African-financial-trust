@@ -121,7 +121,7 @@ export async function start() {
   });
 
   server.requestTimeout = config.requestTimeoutMs;
-  server.headersTimeout = Math.max(config.requestTimeoutMs + 5000, 10000);
+  server.headersTimeout = Math.max(10000, Math.min(60000, config.requestTimeoutMs));
   server.keepAliveTimeout = 5000;
 
   const shutdown = async (signal) => {
