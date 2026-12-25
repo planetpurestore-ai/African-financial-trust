@@ -30,6 +30,10 @@ export const config = {
   sessionHours: int(process.env.SESSION_HOURS, 12),
   cookieSecure: bool(process.env.COOKIE_SECURE, process.env.NODE_ENV === 'production'),
   maxUploadBytes: int(process.env.MAX_UPLOAD_MB, 25) * 1024 * 1024,
+  email: { apiKey: process.env.RESEND_API_KEY || '', from: process.env.EMAIL_FROM || '', required: bool(process.env.EMAIL_REQUIRED, false), timeoutMs: int(process.env.EMAIL_TIMEOUT_MS, 10000) },
+  uploadScanner: { host: process.env.UPLOAD_SCANNER_HOST || '', port: int(process.env.UPLOAD_SCANNER_PORT, 3310), required: bool(process.env.UPLOAD_SCAN_REQUIRED, false), timeoutMs: int(process.env.UPLOAD_SCAN_TIMEOUT_MS, 15000) },
+  trustedProxyHops: int(process.env.TRUST_PROXY_HOPS, 1),
+  requestTimeoutMs: int(process.env.HTTP_REQUEST_TIMEOUT_MS, 30000),
   allowedUploadTypes: [
     'application/pdf',
     'text/csv',
@@ -60,6 +64,9 @@ export function assertRuntimeConfig() {
   const problems = [];
   if (!config.databaseUrl) problems.push('DATABASE_URL is not set');
   if (config.env === 'production' && !config.cookieSecure) problems.push('COOKIE_SECURE must not be disabled in production');
+  if (config.env === 'production' && config.email.required && (!config.email.apiKey || !config.email.from)) problems.push('RESEND_API_KEY and EMAIL_FROM are required when EMAIL_REQUIRED=true');
+  if (config.env === 'production' && config.uploadScanner.required && !config.uploadScanner.host) problems.push('UPLOAD_SCANNER_HOST is required when UPLOAD_SCAN_REQUIRED=true');
+  if (config.env === 'production' && !config.publicOrigin) problems.push('PUBLIC_ORIGIN must be set in production');
   if (config.env === 'production' && !process.env.APP_ENCRYPTION_KEY && !process.env.MANUS_JWT_SECRET) {
     problems.push('APP_ENCRYPTION_KEY (or MANUS_JWT_SECRET as key material) is required in production');
   }
