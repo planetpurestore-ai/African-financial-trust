@@ -6,6 +6,7 @@ import { writeAudit, writeAuditStandalone } from '../../lib/audit.js';
 import { config } from '../../config.js';
 import { generateTotpSecret, otpauthUri, verifyTotp } from '../../lib/totp.js';
 import { sendPasswordResetEmail, sendVerificationEmail } from '../../lib/email.js';
+import { logger } from '../../lib/logger.js';
 
 const LOCK_THRESHOLD = 5;
 const LOCK_MINUTES = 15;
@@ -360,7 +361,8 @@ export async function requestPasswordReset(emailAddress, origin) {
   const user = await one("SELECT id,email,full_name FROM users WHERE email = ? AND status = 'active' LIMIT 1",[String(emailAddress).toLowerCase().trim()]);
   if (!user) return { requested: true };
   const {token,expiresAt}=await issueAuthEmailToken(user.id,'password_reset');
-  await sendPasswordResetEmail({to:user.email,fullName:user.full_name,resetUrl:origin+'/reset-password/'+token,expiresAt});
+  try { await sendPasswordResetEmail({to:user.email,fullName:user.full_name,resetUrl:origin+'/reset-password/'+token,expiresAt}); }
+  catch (error) { logger.warn('password reset email delivery failed',{user_id:user.id,error:error.message}); }
   return { requested: true };
 }
 export async function resetPassword({token,password}) {
