@@ -91,6 +91,13 @@ router.post(
 
 const mfaCodeSchema = z.object({ code: z.string().trim().min(6).max(24) });
 
+router.post('/resend-verification', loginRateLimit, asyncHandler(async(req,res)=>{
+ const input=parse(z.object({email}),req.body);
+ const origin=config.publicOrigin||req.protocol+'://'+req.get('host');
+ try { await sendEmailVerificationForUserByEmail(input.email,origin); } catch { /* Return the same response to avoid account enumeration. */ }
+ res.json({data:{requested:true,message:'If verification is available for that account, an email will be sent.'}});
+}));
+
 router.post('/forgot-password', loginRateLimit, asyncHandler(async(req,res)=>{
  const input=parse(z.object({email}),req.body);
  const origin=config.publicOrigin||req.protocol+'://'+req.get('host');
