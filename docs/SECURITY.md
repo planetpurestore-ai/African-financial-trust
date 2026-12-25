@@ -93,3 +93,12 @@ This document describes what is implemented, what is assumed and what is not yet
 ## Reporting a vulnerability
 
 There is no public security contact configured in this repository. The owner should add a monitored security email before launch. Do not include secrets or personal data in a public issue.
+
+
+## Additional production-readiness controls (December 2026)
+
+- Transactional email now has a Resend adapter for invitation delivery. Password-reset and email-verification token workflows use one-hour, single-use, hash-only tokens; password reset revokes active sessions. Enable email verification enforcement only after production users have completed verification or a verified-user migration is approved.
+- ClamAV clamd INSTREAM scanning is integrated before document persistence. In production, scanning and transactional email are required by default; uploads/invitations fail closed when their configured service is unavailable. Configure private scanner networking and verified Resend sender credentials before deploying.
+- Runtime now takes explicit trusted-proxy hop and request-timeout configuration. These settings must match the actual reverse-proxy topology; do not increase trust hops without confirming it.
+- Migration 010 adds email token records and governance foundations for data-subject requests, legal holds and retention policies. These tables are not a substitute for operational workflows or legal approval.
+- In-memory API/login rate limiting remains unsuitable for multi-replica production. Use a shared edge/WAF limiter until a distributed limiter is implemented.
