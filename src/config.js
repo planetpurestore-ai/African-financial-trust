@@ -69,6 +69,7 @@ export function assertRuntimeConfig() {
   if (config.env === 'production' && config.uploadScanner.required && !config.uploadScanner.host) problems.push('UPLOAD_SCANNER_HOST is required when UPLOAD_SCAN_REQUIRED=true');
   if (config.env === 'production' && !config.publicOrigin) problems.push('PUBLIC_ORIGIN must be set in production');
   if (config.rateLimitStore.required && (!config.rateLimitStore.url || !config.rateLimitStore.token)) problems.push('UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN are required when UPSTASH_REDIS_REQUIRED=true');
+  if (Boolean(config.rateLimitStore.url) !== Boolean(config.rateLimitStore.token)) problems.push('UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN must be configured together');
   if (config.env === 'production' && !process.env.APP_ENCRYPTION_KEY && !process.env.MANUS_JWT_SECRET) {
     problems.push('APP_ENCRYPTION_KEY (or MANUS_JWT_SECRET as key material) is required in production');
   }
