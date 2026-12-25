@@ -352,6 +352,7 @@ export async function listOrganisations(auth) {
 }
 
 async function issueAuthEmailToken(userId, purpose) {
+  await q('UPDATE auth_email_tokens SET used_at=NOW(3) WHERE user_id=? AND purpose=? AND used_at IS NULL',[userId,purpose]);
   const token = randomToken(32);
   const expiresAt = new Date(Date.now() + 60 * 60_000);
   await q('INSERT INTO auth_email_tokens (id,user_id,purpose,token_hash,expires_at) VALUES (?,?,?,?,?)',[ulid(),userId,purpose,hashToken(token),expiresAt]);
