@@ -13,7 +13,7 @@ This document describes what is implemented, what is assumed and what is not yet
 - Login is rate-limited (default 12 attempts/minute/process). Generic “Invalid email or password” responses avoid account enumeration.
 - Logout revokes the session row.
 - Administrator invitations use 32-byte random tokens stored only as SHA-256 hashes, expire after 48 hours, are single-use, and create an `invited` account that cannot sign in until activation. Activation requires a 14-character password and matching confirmation, hashes the password with scrypt, revokes no unrelated sessions, and writes an audit event.
-- Optional TOTP MFA can be enrolled from the system dashboard. TOTP secrets are encrypted at rest; login challenges expire after five minutes, allow at most five attempts, do not issue a session before verification, and support single-use hashed recovery codes.
+- Optional TOTP MFA can be enrolled from the system dashboard. TOTP secrets are encrypted at rest; login challenges expire after five minutes, allow at most five attempts, do not issue a session before verification, and support single-use hashed recovery codes. Transactional email verification and password-reset token flows are implemented in the production-readiness branch; provider configuration and end-to-end delivery tests remain required.
 
 ### Authorisation and tenancy
 
@@ -79,9 +79,9 @@ This document describes what is implemented, what is assumed and what is not yet
 - [x] Disable all live demo accounts, revoke their sessions and record the action in the audit chain. The demo password remains in source history and must never be used for real onboarding.
 - [ ] Set a unique `APP_ENCRYPTION_KEY` (32 bytes, base64/hex) and store it in the platform secret manager.
 - [x] Implement administrator invitation and one-time password activation with expiry, hash-only tokens, minimum password length and audit events.
-- [~] TOTP MFA enrollment, challenge verification, lockout threshold and recovery codes are implemented; enroll the production administrator and enforce MFA for regulated/admin roles after recovery is confirmed. Add email verification and password reset.
+- [~] TOTP MFA enrollment, challenge verification, lockout threshold and recovery codes are implemented; enroll the production administrator and enforce MFA for regulated/admin roles after recovery is confirmed. Email verification and password-reset flows are implemented but require configured provider delivery and UI smoke tests.
 - [ ] Put the app behind a WAF/edge rate limiter and restrict admin endpoints by network if possible.
-- [ ] Add malware scanning for uploads and a quarantine state.
+- [ ] Configure and verify the ClamAV scanner integration in production; scanner code is present but not operational until the private service is reachable.
 - [ ] Allowlist integration provider hosts; block private/link-local addresses.
 - [ ] Configure database backups, PITR and a tested restore procedure.
 - [ ] Define retention, legal hold and data-subject request procedures.
