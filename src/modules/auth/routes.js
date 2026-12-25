@@ -21,7 +21,12 @@ import {
   enableMfa,
   verifyMfaChallenge,
   updateUser,
+  requestPasswordReset,
+  resetPassword,
+  sendEmailVerificationForUserByEmail,
+  verifyEmailAddress,
 } from './service.js';
+import { sendInvitationEmail } from '../../lib/email.js';
 import { email } from '../../lib/validate.js';
 
 const router = Router();
@@ -77,11 +82,39 @@ router.post(
   loginRateLimit,
   asyncHandler(async (req, res) => {
     const input = parse(activationSchema, req.body);
-    res.json({ data: await activateInvitation(input) });
+    const result = await activateInvitation(input);
+    const origin = config.publicOrigin || req.protocol + '://' + req.get('host');
+    let verification;
+    try { verification = await sendEmailVerificationForUserByEmail(result.email, origin); }
+    catch { verification = { sent: false }; }
+    res.json({ data: { ...result, verificationEmailSent: Boolean(verification.sent) } });
   }),
 );
 
 const mfaCodeSchema = z.object({ code: z.string().trim().min(6).max(24) });
+
+router.post('/resend-verification', loginRateLimit, asyncHandler(async(req,res)=>{
+ const input=parse(z.object({email}),req.body);
+ const origin=config.publicOrigin||req.protocol+'://'+req.get('host');
+ try { await sendEmailVerificationForUserByEmail(input.email,origin); } catch { /* Return the same response to avoid account enumeration. */ }
+ res.json({data:{requested:true,message:'If verification is available for that account, an email will be sent.'}});
+}));
+
+router.post('/forgot-password', loginRateLimit, asyncHandler(async(req,res)=>{
+ const input=parse(z.object({email}),req.body);
+ const origin=config.publicOrigin||req.protocol+'://'+req.get('host');
+ await requestPasswordReset(input.email,origin);
+ res.json({data:{requested:true,message:'If an active account exists for that address, password-reset instructions will be sent.'}});
+}));
+router.post('/reset-password', loginRateLimit, asyncHandler(async(req,res)=>{
+ const input=parse(z.object({token:z.string().min(20).max(200),password:z.string().min(14).max(200),confirmPassword:z.string().min(14).max(200)}).superRefine((v,ctx)=>{if(v.password!==v.confirmPassword)ctx.addIssue({code:z.ZodIssueCode.custom,path:['confirmPassword'],message:'Passwords do not match'});}),req.body);
+ res.json({data:await resetPassword(input)});
+}));
+router.post('/verify-email', loginRateLimit, asyncHandler(async(req,res)=>{
+ const input=parse(z.object({token:z.string().min(20).max(200)}),req.body);
+ res.json({data:await verifyEmailAddress(input.token)});
+}));
+
 
 router.get('/mfa/status', authenticate, requireAuth, asyncHandler(async (req, res) => {
   res.json({ data: await mfaStatus(req.auth) });
@@ -179,7 +212,14 @@ router.post(
     }
     const result = await createInvitation(req.auth, input);
     const origin = config.publicOrigin || `${req.protocol}://${req.get('host')}`;
-    res.status(201).json({ data: { ...result, activationUrl: `${origin}/activate/${result.token}` } });
+    const activationUrl = `${origin}/activate/${result.token}`;
+    let delivery;
+    try { delivery = await sendInvitationEmail({ to: result.email, fullName: result.fullName, activationUrl, expiresAt: result.expiresAt }); }
+    catch { delivery = { sent: false, reason: 'delivery_failed' }; }
+    const data = delivery.sent
+      ? { id: result.id, email: result.email, fullName: result.fullName, role: result.role, status: result.status, expiresAt: result.expiresAt, emailSent: true }
+      : { ...result, activationUrl, emailSent: false, emailDeliveryReason: delivery.reason };
+    res.status(201).json({ data });
   }),
 );
 

@@ -34,6 +34,30 @@ jobs:
       - name: Install dependencies
         working-directory: trust-engine
         run: npm ci
+      - name: Check server and browser JavaScript syntax
+        working-directory: trust-engine
+        run: |
+          node --check src/config.js
+          node --check src/server.js
+          node --check src/lib/email.js
+          node --check src/modules/auth/service.js
+          node --check src/modules/auth/routes.js
+          node --check src/modules/documents/scanner.js
+          node --check src/modules/admin/routes.js
+          node --check src/middleware/rateLimit.js
+          node --check public/js/app.js
+          node --check ../src/config.js
+          node --check ../src/server.js
+          node --check ../src/lib/email.js
+          node --check ../src/modules/auth/service.js
+          node --check ../src/modules/auth/routes.js
+          node --check ../src/modules/documents/scanner.js
+          node --check ../src/modules/admin/routes.js
+          node --check ../src/middleware/rateLimit.js
+          node --check ../public/js/app.js
+      - name: Run unit tests
+        working-directory: trust-engine
+        run: npm run test:unit
       - name: Run API integration tests
         working-directory: trust-engine
         env:

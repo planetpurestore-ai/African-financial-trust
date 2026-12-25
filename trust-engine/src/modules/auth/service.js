@@ -5,6 +5,8 @@ import { ulid } from '../../lib/ids.js';
 import { writeAudit, writeAuditStandalone } from '../../lib/audit.js';
 import { config } from '../../config.js';
 import { generateTotpSecret, otpauthUri, verifyTotp } from '../../lib/totp.js';
+import { sendPasswordResetEmail, sendVerificationEmail } from '../../lib/email.js';
+import { logger } from '../../lib/logger.js';
 
 const LOCK_THRESHOLD = 5;
 const LOCK_MINUTES = 15;
@@ -43,6 +45,7 @@ export async function login({ email, password, ip, userAgent }) {
     throw unauthorized('Invalid email or password');
   }
 
+  if (process.env.REQUIRE_EMAIL_VERIFICATION === 'true' && !user.email_verified_at) throw forbidden('Verify your email address before signing in');
   const mfa = await one('SELECT enabled_at FROM user_mfa WHERE user_id = ?', [user.id]);
   await q('UPDATE users SET failed_logins = 0, locked_until = NULL, last_login_at = NOW(3) WHERE id = ?', [user.id]);
   if (mfa?.enabled_at) {
@@ -346,4 +349,47 @@ export async function changePassword(auth, currentPassword, newPassword) {
 export async function listOrganisations(auth) {
   if (auth.role !== 'system_admin' && auth.org.orgType !== 'platform') throw forbidden();
   return many('SELECT id, name, org_type, country_code, status, created_at FROM organisations ORDER BY name');
+}
+
+async function issueAuthEmailToken(userId, purpose) {
+  await q('UPDATE auth_email_tokens SET used_at=NOW(3) WHERE user_id=? AND purpose=? AND used_at IS NULL',[userId,purpose]);
+  const token = randomToken(32);
+  const expiresAt = new Date(Date.now() + 60 * 60_000);
+  await q('INSERT INTO auth_email_tokens (id,user_id,purpose,token_hash,expires_at) VALUES (?,?,?,?,?)',[ulid(),userId,purpose,hashToken(token),expiresAt]);
+  return { token, expiresAt };
+}
+export async function requestPasswordReset(emailAddress, origin) {
+  const user = await one("SELECT id,email,full_name FROM users WHERE email = ? AND status = 'active' LIMIT 1",[String(emailAddress).toLowerCase().trim()]);
+  if (!user) return { requested: true };
+  const {token,expiresAt}=await issueAuthEmailToken(user.id,'password_reset');
+  try { await sendPasswordResetEmail({to:user.email,fullName:user.full_name,resetUrl:origin+'/reset-password/'+token,expiresAt}); }
+  catch (error) { logger.warn('password reset email delivery failed',{user_id:user.id,error:error.message}); }
+  return { requested: true };
+}
+export async function resetPassword({token,password}) {
+  return withTransaction(async(conn)=>{
+    const [rows]=await conn.query("SELECT t.*,u.org_id,u.email FROM auth_email_tokens t JOIN users u ON u.id=t.user_id WHERE t.token_hash=? AND t.purpose='password_reset' AND t.used_at IS NULL AND t.expires_at>NOW(3) AND u.status='active' FOR UPDATE",[hashToken(token)]);
+    const item=rows[0]; if(!item) throw unauthorized('This password-reset link is invalid or expired');
+    await conn.query('UPDATE users SET password_hash=?,failed_logins=0,locked_until=NULL WHERE id=?',[hashPassword(password),item.user_id]);
+    await conn.query('UPDATE auth_email_tokens SET used_at=NOW(3) WHERE id=?',[item.id]);
+    await conn.query('UPDATE sessions SET revoked_at=NOW(3) WHERE user_id=? AND revoked_at IS NULL',[item.user_id]);
+    await writeAudit(conn,{orgId:item.org_id,actorType:'password_reset',actorId:item.user_id,action:'auth.password_reset',entityType:'user',entityId:item.user_id,metadata:{email:item.email}});
+    return {reset:true};
+  });
+}
+export async function sendEmailVerificationForUserByEmail(emailAddress,origin) {
+  const user=await one("SELECT id,email,full_name,email_verified_at FROM users WHERE email=? AND status='active'",[String(emailAddress).toLowerCase().trim()]);
+  if(!user||user.email_verified_at)return {sent:false,reason:user?'already_verified':'user_not_found'};
+  const {token,expiresAt}=await issueAuthEmailToken(user.id,'email_verification');
+  return sendVerificationEmail({to:user.email,fullName:user.full_name,verificationUrl:origin+'/verify-email/'+token,expiresAt});
+}
+export async function verifyEmailAddress(token) {
+  return withTransaction(async(conn)=>{
+    const [rows]=await conn.query("SELECT t.*,u.org_id FROM auth_email_tokens t JOIN users u ON u.id=t.user_id WHERE t.token_hash=? AND t.purpose='email_verification' AND t.used_at IS NULL AND t.expires_at>NOW(3) AND u.status='active' FOR UPDATE",[hashToken(token)]);
+    const item=rows[0]; if(!item)throw unauthorized('This email-verification link is invalid or expired');
+    await conn.query('UPDATE users SET email_verified_at=NOW(3) WHERE id=?',[item.user_id]);
+    await conn.query('UPDATE auth_email_tokens SET used_at=NOW(3) WHERE id=?',[item.id]);
+    await writeAudit(conn,{orgId:item.org_id,actorType:'email_verification',actorId:item.user_id,action:'auth.email_verified',entityType:'user',entityId:item.user_id,metadata:{}});
+    return {verified:true};
+  });
 }

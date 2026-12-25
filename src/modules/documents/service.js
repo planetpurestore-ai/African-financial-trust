@@ -17,6 +17,7 @@ import {
   sha256File,
   storeDocument,
 } from './storage.js';
+import { scanUpload } from './scanner.js';
 
 const INVOICE_TYPES = new Set(['invoice', 'credit_note']);
 
@@ -24,6 +25,7 @@ export async function ingestDocument({ auth, businessId, file, ip }) {
   const extension = extensionFor(file.originalname, file.mimetype);
   try {
     await assertFileSignature(file.path, file.mimetype, extension);
+    await scanUpload(file.path);
     const sha256 = await sha256File(file.path);
     const duplicate = await one(
       'SELECT id, storage_key FROM documents WHERE business_id = ? AND sha256 = ? AND status <> ? LIMIT 1',
