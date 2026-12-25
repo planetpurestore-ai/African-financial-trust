@@ -21,6 +21,10 @@ import {
   enableMfa,
   verifyMfaChallenge,
   updateUser,
+  requestPasswordReset,
+  resetPassword,
+  sendEmailVerificationForUserByEmail,
+  verifyEmailAddress,
 } from './service.js';
 import { sendInvitationEmail } from '../../lib/email.js';
 import { email } from '../../lib/validate.js';
@@ -78,11 +82,30 @@ router.post(
   loginRateLimit,
   asyncHandler(async (req, res) => {
     const input = parse(activationSchema, req.body);
-    res.json({ data: await activateInvitation(input) });
+    const result = await activateInvitation(input);
+    const origin = config.publicOrigin || req.protocol + '://' + req.get('host');
+    const verification = await sendEmailVerificationForUserByEmail(result.email, origin);
+    res.json({ data: { ...result, verificationEmailSent: Boolean(verification.sent) } });
   }),
 );
 
 const mfaCodeSchema = z.object({ code: z.string().trim().min(6).max(24) });
+
+router.post('/forgot-password', loginRateLimit, asyncHandler(async(req,res)=>{
+ const input=parse(z.object({email}),req.body);
+ const origin=config.publicOrigin||req.protocol+'://'+req.get('host');
+ await requestPasswordReset(input.email,origin);
+ res.json({data:{requested:true,message:'If an active account exists for that address, password-reset instructions will be sent.'}});
+}));
+router.post('/reset-password', loginRateLimit, asyncHandler(async(req,res)=>{
+ const input=parse(z.object({token:z.string().min(20).max(200),password:z.string().min(14).max(200),confirmPassword:z.string().min(14).max(200)}).superRefine((v,ctx)=>{if(v.password!==v.confirmPassword)ctx.addIssue({code:z.ZodIssueCode.custom,path:['confirmPassword'],message:'Passwords do not match'});}),req.body);
+ res.json({data:await resetPassword(input)});
+}));
+router.post('/verify-email', loginRateLimit, asyncHandler(async(req,res)=>{
+ const input=parse(z.object({token:z.string().min(20).max(200)}),req.body);
+ res.json({data:await verifyEmailAddress(input.token)});
+}));
+
 
 router.get('/mfa/status', authenticate, requireAuth, asyncHandler(async (req, res) => {
   res.json({ data: await mfaStatus(req.auth) });
