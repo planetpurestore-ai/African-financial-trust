@@ -34,7 +34,7 @@ It is **not** a production-certified financial institution platform. No external
 | Reports | Operational | PDF and CSV, generation date, sources, methodology, limitations |
 | Dashboard | Operational | Login, overview, businesses, documents, invoices, reconciliation, counterparties, integrations, audit, reports, system health, trust index |
 | Public confirmation page | Operational | `/confirm/:token` in the SPA |
-| Tests | Operational | 39 integration + 8 unit tests; final GitHub Actions re-run pending |
+| Tests | Operational | 39 integration + 8 unit tests, passing in GitHub Actions |
 | Deployment | Previously published; current state unverified | Manus checkpoint documented as 24 November 2026; consolidation PR #3 is not deployed; current `/health` and database state require re-verification |
 | GitHub delivery | In progress | Root application is the consolidation baseline; PR #3 contains the route fix, restored regression tests, mirror sync and root-based CI. It must pass CI and be reviewed before merging. |
 | Email/SMS delivery | Not implemented | No provider configured; links are returned for manual sending |
@@ -143,7 +143,7 @@ npm test          # 39 integration tests, real MySQL/MariaDB
 npm run test:unit # 8 unit tests
 ```
 
-On 26 December 2026, the unit suite passed (8/8); the first integration run exposed one missing access-grant approval route, which has since been restored. The corrected CI run is pending. The integration suite also covers invitation creation, pre-activation login refusal, token expiry, minimum password and mismatch validation, activation audit logging and token reuse refusal.
+Both suites passed in GitHub Actions on 26 December 2026 after restoring the missing SME access-grant approval route. The same run verified root/nested mirror parity. The integration suite also covers invitation creation, pre-activation login refusal, token expiry, minimum password and mismatch validation, activation audit logging and token reuse refusal.
 
 Not covered: browser E2E automation, load/concurrency testing, OCR accuracy benchmarks, malware fuzzing, dependency CVE scanning, penetration testing, backup restore drills, email/SMS delivery and live provider data flows. See [TESTING.md](TESTING.md).
 
