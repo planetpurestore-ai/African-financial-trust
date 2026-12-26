@@ -10,7 +10,7 @@ This document is the honest status of the build. It distinguishes what is operat
 
 ## 1. Executive status
 
-The Trust Engine is a working full-stack application. It has a real database, authentication, tenant isolation, document ingestion, deterministic extraction, invoice verification, transaction reconciliation, counterparty confirmation, versioned Trust Records, a hash-chained audit log, PDF/CSV reports, a role-based dashboard, a versioned API and automated tests. It is deployed and publicly reachable, and the live instance has been verified with a real login and a real Trust Record hash check.
+The repository contains a substantial full-stack Trust Engine: database migrations, authentication, tenant isolation, document ingestion, deterministic extraction, invoice verification, reconciliation, counterparty confirmation, versioned Trust Records, a hash-chained audit log, PDF/CSV reports, a role-based dashboard and a versioned API. The Manus deployment was previously published at the URL above, but its current runtime and database have not been re-verified during this consolidation. The published checkpoint is documented as 24 November 2026; the changes in consolidation PR #3 have not been deployed.
 
 It is **not** a production-certified financial institution platform. No external registry, bank, mobile-money, payment or email provider is connected. The synthetic demo accounts were disabled in production, their sessions revoked and audit events recorded; their known password remains in source history and must never be used for real onboarding. There has been no penetration test, load test, backup restore drill or regulatory review. TOTP MFA is now implemented and tested locally, but the published runtime still requires the next deployment and production administrator enrollment before real customer onboarding.
 
@@ -35,8 +35,8 @@ It is **not** a production-certified financial institution platform. No external
 | Dashboard | Operational | Login, overview, businesses, documents, invoices, reconciliation, counterparties, integrations, audit, reports, system health, trust index |
 | Public confirmation page | Operational | `/confirm/:token` in the SPA |
 | Tests | Operational | 39 integration + 8 unit tests; final GitHub Actions re-run pending |
-| Deployment | Operational | Public container at the live URL, managed database, `/health` 200 |
-| GitHub delivery | Operational | Source pushed to `main` at commit `92314b2`; landing page preserved at root and engine delivered under `trust-engine/`. |
+| Deployment | Previously published; current state unverified | Manus checkpoint documented as 24 November 2026; consolidation PR #3 is not deployed; current `/health` and database state require re-verification |
+| GitHub delivery | In progress | Root application is the consolidation baseline; PR #3 contains the route fix, restored regression tests, mirror sync and root-based CI. It must pass CI and be reviewed before merging. |
 | Email/SMS delivery | Not implemented | No provider configured; links are returned for manual sending |
 | AI extraction/scoring | Not implemented | No model is called; methodology is deterministic |
 | Registry/tax API integration | Not implemented | Manual verification workflow only |
