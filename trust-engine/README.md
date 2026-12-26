@@ -32,7 +32,7 @@ The Trust Engine is a container deployment with a managed TiDB database. The lan
 - PDF and CSV reports with generation date, sources, methodology and limitations.
 - Dashboard views backed by live database queries: overview, businesses, documents, invoices, reconciliation, counterparties, integrations, audit, reports, system health and trust index.
 - OpenAPI 3.1 contract at `/api/v1/openapi.json`, versioned `/api/v1` API and unauthenticated `/health` and `/ready` probes.
-- 30 integration tests and 6 unit tests, run against a real MySQL/MariaDB database.
+- 39 integration tests and 8 unit tests, run against a real MySQL/MariaDB database.
 
 ## What is not operational
 
