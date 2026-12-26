@@ -62,9 +62,23 @@ export async function getCountryProfile(code) {
   return one('SELECT * FROM country_profiles WHERE country_code = ? AND active = 1', [code]);
 }
 
+export async function listCountryProfiles() {
+  return many(`SELECT country_code, name, currency_code, registration_label, registration_pattern,
+                      tax_label, tax_pattern, date_format, number_format, mobile_money_providers,
+                      registry_source, registry_api_available, verification_notes
+                 FROM country_profiles WHERE active = 1
+                ORDER BY CASE WHEN country_code = 'RW' THEN 0 ELSE 1 END, name`);
+}
+
 export async function createBusiness(auth, input, ctx = {}) {
   const profile = await getCountryProfile(input.countryCode);
   if (!profile) throw badRequest(`Country ${input.countryCode} is not supported yet`, { field: 'countryCode' });
+  if (input.registrationNumber && profile.registration_pattern && !new RegExp(profile.registration_pattern).test(input.registrationNumber)) {
+    throw badRequest(`${profile.registration_label} does not match the expected format`, { field: 'registrationNumber', country: input.countryCode });
+  }
+  if (input.taxId && profile.tax_pattern && !new RegExp(profile.tax_pattern).test(input.taxId)) {
+    throw badRequest(`${profile.tax_label} does not match the expected format`, { field: 'taxId', country: input.countryCode });
+  }
 
   return withTransaction(async (conn) => {
     const id = ulid();
@@ -342,7 +356,7 @@ export async function grantInstitutionAccess(auth, businessId, input, ctx = {}) 
 }
 
 export async function listInstitutions() {
-  return many("SELECT id, name, country_code FROM organisations WHERE org_type = 'institution' AND status = 'active' ORDER BY name");
+  return many(`SELECT id, name, country_code FROM organisations WHERE org_type = 'institution' AND status = 'active' ORDER BY name`);
 }
 
 export async function listAccessGrants(businessId) {
@@ -386,8 +400,20 @@ export async function updateAccessGrant(auth, grantId, status, ctx = {}) {
     if (!businessRows[0] || (auth.role !== 'system_admin' && businessRows[0].owner_org_id !== auth.org.id)) throw notFound('Access grant not found');
     if (status === 'active' && grant.status !== 'pending') throw badRequest('Only pending access requests can be approved');
     if (status === 'revoked' && !['pending', 'active'].includes(grant.status)) throw badRequest('Only pending or active access can be declined or revoked');
-    await conn.query("UPDATE access_grants SET status = ?, revoked_at = IF(? = 'revoked', NOW(3), NULL), granted_by_user_id = IF(? = 'active', ?, granted_by_user_id) WHERE id = ?", [status, status, status, auth.user?.id ?? null, grantId]);
-    await writeAudit(conn, { orgId: auth.org.id, actorType: auth.type, actorId: auth.user?.id ?? auth.apiKeyId, action: status === 'active' ? 'access_grant.approved' : 'access_grant.revoked', entityType: 'business', entityId: grant.business_id, metadata: { grant_id: grantId, institution_org_id: grant.institution_org_id, status }, ip: ctx.ip });
+    await conn.query(
+      "UPDATE access_grants SET status = ?, revoked_at = IF(? = 'revoked', NOW(3), NULL), granted_by_user_id = IF(? = 'active', ?, granted_by_user_id) WHERE id = ?",
+      [status, status, status, auth.user?.id ?? null, grantId],
+    );
+    await writeAudit(conn, {
+      orgId: auth.org.id,
+      actorType: auth.type,
+      actorId: auth.user?.id ?? auth.apiKeyId,
+      action: status === 'active' ? 'access_grant.approved' : 'access_grant.revoked',
+      entityType: 'business',
+      entityId: grant.business_id,
+      metadata: { grant_id: grantId, institution_org_id: grant.institution_org_id, status },
+      ip: ctx.ip,
+    });
     const [updatedRows] = await conn.query('SELECT * FROM access_grants WHERE id = ?', [grantId]);
     return updatedRows[0];
   });
