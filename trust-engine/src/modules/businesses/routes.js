@@ -181,6 +181,15 @@ router.post(
   }),
 );
 
+router.patch(
+  '/access-grants/:grantId',
+  requireRole('business_admin', 'system_admin'),
+  asyncHandler(async (req, res) => {
+    const input = parse(z.object({ status: z.enum(['active', 'revoked']) }), req.body);
+    res.json({ data: await updateAccessGrant(req.auth, req.params.grantId, input.status, { ip: req.ip }) });
+  }),
+);
+
 router.delete(
   '/access-grants/:grantId',
   requireRole('business_admin', 'system_admin'),
