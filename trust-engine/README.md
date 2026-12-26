@@ -2,7 +2,9 @@
 
 African Financial Trust (AFT) is independent B2B financial-trust infrastructure. The Trust Engine ingests transaction evidence, verifies invoices against deterministic rules, reconciles bank and mobile-money records, records counterparty confirmations and produces evidence-based, tamper-evident Trust Records for businesses and institutions.
 
-This repository is the working Trust Engine implementation, not a marketing prototype. It includes a real Express/MySQL backend, a database schema with migrations, document ingestion and extraction, invoice verification, reconciliation, an audit chain, a role-based dashboard, PDF/CSV reports, an OpenAPI contract and an integration-test suite.
+This repository is the sole authoritative source for the current Trust Engine. The current Node.js/Express + MySQL application is maintained in this repository. Its core application files are mirrored at the repository root and under `trust-engine/`; keep the copies synchronised and follow the deployment guide for the established build context. The similarly named `African-financial-trust-engine` repository is an earlier Python/FastAPI prototype retained for historical reference only. Do not deploy from that legacy repository. See [Repository of record and deployment ownership](docs/REPOSITORY-OF-RECORD.md).
+
+The current application includes a real Express/MySQL backend, a database schema with migrations, document ingestion and extraction, invoice verification, reconciliation, an audit chain, a role-based dashboard, PDF/CSV reports, an OpenAPI contract and an integration-test suite.
 
 ## Live application
 
@@ -30,7 +32,7 @@ The Trust Engine is a container deployment with a managed TiDB database. The lan
 - PDF and CSV reports with generation date, sources, methodology and limitations.
 - Dashboard views backed by live database queries: overview, businesses, documents, invoices, reconciliation, counterparties, integrations, audit, reports, system health and trust index.
 - OpenAPI 3.1 contract at `/api/v1/openapi.json`, versioned `/api/v1` API and unauthenticated `/health` and `/ready` probes.
-- 30 integration tests and 6 unit tests, run against a real MySQL/MariaDB database.
+- 39 integration tests and 6 unit tests, run against a real MySQL/MariaDB database.
 
 ## What is not operational
 
@@ -82,6 +84,7 @@ The seeded demonstration dataset uses the password `AftDemo!2026#Kigali` for eve
 
 ## Documentation
 
+- [Repository of record and deployment ownership](docs/REPOSITORY-OF-RECORD.md)
 - [Repository audit and preservation record](docs/AUDIT.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [API](docs/API.md)

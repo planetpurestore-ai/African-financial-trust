@@ -580,6 +580,27 @@ test('duplicate invoice numbers within a business are flagged', async () => {
 
 /* -------------------------------------------------------- reconciliation */
 
+test('a source invoice can be converted into a reviewable draft invoice', async () => {
+  const created = await post(agentBizA.agent, csrf.bizA, '/api/v1/invoices', {
+    businessId: businessA.id,
+    invoiceNumber: 'ALPHA-DRAFT-001',
+    issueDate: '2026-11-01',
+    dueDate: '2026-11-30',
+    currency: 'RWF',
+    subtotal: 100000,
+    taxAmount: 18000,
+    totalAmount: 118000,
+    documentId: documentA.id,
+    status: 'draft',
+  });
+  assert.equal(created.status, 201, created.text);
+  assert.equal(created.body.data.status, 'draft');
+  assert.equal(created.body.data.document_id, documentA.id);
+  assert.equal(created.body.data.verification_status, 'pending_verification');
+});
+
+/* -------------------------------------------------------- reconciliation */
+
 test('a bank statement can be imported and reconciled, and an accepted match creates a payment', async () => {
   const importResponse = await agentBizA.agent
     .post('/api/v1/transactions/import')
@@ -670,6 +691,55 @@ test('an access grant is limited to its declared scopes', async () => {
 
   const trust = await agentInst.agent.get(`/api/v1/businesses/${businessA.id}/trust-record`);
   assert.equal(trust.status, 404);
+});
+
+/* ------------------------------------------------------------ audit chain */
+
+test('an institution access request remains pending until the SME owner approves it', async () => {
+  const requested = await post(agentInst.agent, csrf.inst, `/api/v1/businesses/${businessB.id}/access-requests`, {
+    scopes: ['trust_record.read', 'invoices.read'],
+    purpose: 'Invoice finance assessment',
+  });
+  assert.equal(requested.status, 201, requested.text);
+  assert.equal(requested.body.data.status, 'pending');
+  const requestHistory = await agentInst.agent.get('/api/v1/businesses/access-requests');
+  assert.equal(requestHistory.status, 200, requestHistory.text);
+  assert.ok(requestHistory.body.data.some(row => row.id === requested.body.data.id && row.status === 'pending'));
+
+  const hidden = await agentInst.agent.get(`/api/v1/businesses/${businessB.id}`);
+  assert.equal(hidden.status, 404);
+
+  const approved = await patch(agentBizB.agent, csrf.bizB, `/api/v1/businesses/access-grants/${requested.body.data.id}`, { status: 'active' });
+  assert.equal(approved.status, 200, approved.text);
+  assert.equal(approved.body.data.status, 'active');
+
+  const visible = await agentInst.agent.get(`/api/v1/businesses/${businessB.id}`);
+  assert.equal(visible.status, 200, visible.text);
+});
+
+test('a business administrator cannot revoke another business owner access grant', async () => {
+  const created = await post(agentBizA.agent, csrf.bizA, `/api/v1/businesses/${businessA.id}/access-grants`, {
+    institutionOrgId: ids.inst,
+    scopes: ['trust_record.read'],
+    purpose: 'Ownership isolation test',
+  });
+  assert.equal(created.status, 201, created.text);
+  const grantId = created.body.data.id;
+
+  const denied = await agentBizB.agent.delete(`/api/v1/businesses/access-grants/${grantId}`).set('x-aft-csrf', csrf.bizB);
+  assert.equal(denied.status, 404);
+
+  const owner = await agentBizA.agent.delete(`/api/v1/businesses/access-grants/${grantId}`).set('x-aft-csrf', csrf.bizA);
+  assert.equal(owner.status, 200, owner.text);
+});
+
+test('a business administrator cannot invite an institution administrator into a business organisation', async () => {
+  const denied = await post(agentBizA.agent, csrf.bizA, '/api/v1/auth/invitations', {
+    email: 'escalation@alpha.test',
+    fullName: 'Role Escalation Attempt',
+    role: 'institution_admin',
+  });
+  assert.equal(denied.status, 403);
 });
 
 /* ------------------------------------------------------------ audit chain */

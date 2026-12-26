@@ -1,6 +1,6 @@
 # Handover
 
-**Prepared:** 24 November 2026
+**Prepared:** 26 December 2026
 **Application:** African Financial Trust — Trust Engine
 **Live URL:** https://aftengine-dgfbrcn2.manus.space
 **Repository:** https://github.com/planetpurestore-ai/African-financial-trust
@@ -10,7 +10,7 @@ This document is the honest status of the build. It distinguishes what is operat
 
 ## 1. Executive status
 
-The Trust Engine is a working full-stack application. It has a real database, authentication, tenant isolation, document ingestion, deterministic extraction, invoice verification, transaction reconciliation, counterparty confirmation, versioned Trust Records, a hash-chained audit log, PDF/CSV reports, a role-based dashboard, a versioned API and automated tests. It is deployed and publicly reachable, and the live instance has been verified with a real login and a real Trust Record hash check.
+The repository contains a substantial full-stack Trust Engine: database migrations, authentication, tenant isolation, document ingestion, deterministic extraction, invoice verification, reconciliation, counterparty confirmation, versioned Trust Records, a hash-chained audit log, PDF/CSV reports, a role-based dashboard and a versioned API. The Manus deployment was previously published at the URL above, but its current runtime and database have not been re-verified during this consolidation. The published checkpoint is documented as 24 November 2026; the changes in consolidation PR #3 have not been deployed.
 
 It is **not** a production-certified financial institution platform. No external registry, bank, mobile-money, payment or email provider is connected. The synthetic demo accounts were disabled in production, their sessions revoked and audit events recorded; their known password remains in source history and must never be used for real onboarding. There has been no penetration test, load test, backup restore drill or regulatory review. TOTP MFA is now implemented and tested locally, but the published runtime still requires the next deployment and production administrator enrollment before real customer onboarding.
 
@@ -19,7 +19,7 @@ It is **not** a production-certified financial institution platform. No external
 | Area | Status | Evidence |
 | --- | --- | --- |
 | Backend API | Operational | Express/Node 22, `/api/v1`, OpenAPI 3.1 at `/api/v1/openapi.json` |
-| Database | Operational | 40 tables, migrations 001–009, managed TiDB in hosting, MariaDB in tests |
+| Database | Operational | 44 tables, migrations 001–010, managed TiDB in hosting, MariaDB in tests |
 | Authentication | Operational; MFA pending deployment/enrollment | scrypt passwords, sessions, CSRF, API keys, roles, logout, expiring single-use invitations/password activation, TOTP challenge and recovery codes |
 | Tenant isolation | Operational | Organisation ownership, institution grants, scope checks, cross-tenant tests |
 | Business identity | Operational (manual checks) | Business records, identifiers, representatives, history, manual verification decisions |
@@ -34,9 +34,9 @@ It is **not** a production-certified financial institution platform. No external
 | Reports | Operational | PDF and CSV, generation date, sources, methodology, limitations |
 | Dashboard | Operational | Login, overview, businesses, documents, invoices, reconciliation, counterparties, integrations, audit, reports, system health, trust index |
 | Public confirmation page | Operational | `/confirm/:token` in the SPA |
-| Tests | Operational | 34 integration + 6 unit tests, all passing |
-| Deployment | Operational | Public container at the live URL, managed database, `/health` 200 |
-| GitHub delivery | Operational | Source pushed to `main` at commit `92314b2`; landing page preserved at root and engine delivered under `trust-engine/`. |
+| Tests | Operational | 39 integration + 6 unit tests, passing in GitHub Actions |
+| Deployment | Previously published; current state unverified | Manus checkpoint documented as 24 November 2026; consolidation PR #3 is not deployed; current `/health` and database state require re-verification |
+| GitHub delivery | In progress | Root application is the consolidation baseline; PR #3 contains the route fix, restored regression tests, mirror sync and root-based CI. It must pass CI and be reviewed before merging. |
 | Email/SMS delivery | Not implemented | No provider configured; links are returned for manual sending |
 | AI extraction/scoring | Not implemented | No model is called; methodology is deterministic |
 | Registry/tax API integration | Not implemented | Manual verification workflow only |
@@ -139,11 +139,11 @@ All seeded accounts were created with the password **`AftDemo!2026#Kigali`**. Th
 ## 8. Testing and evidence
 
 ```bash
-npm test          # 34 integration tests, real MySQL/MariaDB
+npm test          # 39 integration tests, real MySQL/MariaDB
 npm run test:unit # 6 unit tests
 ```
 
-Both suites passed on 24 November 2026. The integration suite also covers invitation creation, pre-activation login refusal, token expiry, minimum password and mismatch validation, activation audit logging and token reuse refusal.
+Both suites passed in GitHub Actions on 26 December 2026 after restoring the missing SME access-grant approval route. The same run verified root/nested mirror parity. The integration suite also covers invitation creation, pre-activation login refusal, token expiry, minimum password and mismatch validation, activation audit logging and token reuse refusal.
 
 Not covered: browser E2E automation, load/concurrency testing, OCR accuracy benchmarks, malware fuzzing, dependency CVE scanning, penetration testing, backup restore drills, email/SMS delivery and live provider data flows. See [TESTING.md](TESTING.md).
 

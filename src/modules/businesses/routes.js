@@ -47,14 +47,6 @@ router.get(
   }),
 );
 
-router.get('/institutions', requireRole('business_admin', 'system_admin'), asyncHandler(async (_req, res) => {
-  res.json({ data: await listInstitutions() });
-}));
-
-router.get('/access-requests', requireRole('institution_admin', 'institution_analyst'), asyncHandler(async (req, res) => {
-  res.json({ data: await listInstitutionAccessRequests(req.auth) });
-}));
-
 router.get('/country-profiles', asyncHandler(async (_req, res) => {
   res.json({ data: await listCountryProfiles() });
 }));
@@ -186,6 +178,15 @@ router.post(
     if (!access) throw notFound('Business not found');
     const input = parse(grantSchema, req.body);
     res.status(201).json({ data: await grantInstitutionAccess(req.auth, req.params.id, input, { ip: req.ip }) });
+  }),
+);
+
+router.patch(
+  '/access-grants/:grantId',
+  requireRole('business_admin', 'system_admin'),
+  asyncHandler(async (req, res) => {
+    const input = parse(z.object({ status: z.enum(['active', 'revoked']) }), req.body);
+    res.json({ data: await updateAccessGrant(req.auth, req.params.grantId, input.status, { ip: req.ip }) });
   }),
 );
 
