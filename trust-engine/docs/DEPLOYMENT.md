@@ -137,3 +137,14 @@ The application does not implement its own database backup scheduler. The manage
 - Put an edge WAF/rate limiter in front of the container.
 - Add monitoring/alerting for 5xx rates, failed jobs, failed logins and audit-chain verification.
 - Decide data residency and retention, and publish privacy/terms documents.
+
+
+## Production readiness configuration added
+
+Before deploying the production-readiness branch:
+- Set PUBLIC_ORIGIN to the exact HTTPS application origin.
+- Configure RESEND_API_KEY and EMAIL_FROM with a verified sender domain. EMAIL_REQUIRED defaults to true in production; do not disable it to bypass missing email delivery.
+- Deploy ClamAV clamd on a private network and set UPLOAD_SCANNER_HOST/UPLOAD_SCANNER_PORT. UPLOAD_SCAN_REQUIRED defaults to true in production; missing/unavailable scanner blocks uploads.
+- Set TRUST_PROXY_HOPS to the exact trusted proxy count and HTTP_REQUEST_TIMEOUT_MS to the platform's expected request timeout.
+- Apply migration 010. It adds email verification/password-reset token storage and governance request/legal-hold/retention policy tables.
+- REQUIRE_EMAIL_VERIFICATION remains opt-in until existing accounts have verified addresses. Do not turn it on without an account verification/backfill plan.
