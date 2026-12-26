@@ -179,7 +179,7 @@ Implemented: scrypt password hashing, hashed session tokens, CSRF, secure cookie
 
 Not implemented or not proven: MFA enforcement/production enrollment, SSO, email verification, password reset, malware scanning, application-layer encryption of business records, shared rate limiting, field-level read auditing, automated retention/erasure, legal hold, backup restore drill, external anchoring of hashes, SSRF allowlisting for custom provider URLs, dependency CVE scanning, penetration testing and certifications. The audit chain detects casual row tampering, not a privileged database operator rewriting the whole chain. See [SECURITY.md](SECURITY.md).
 
-The highest-priority immediate action is to activate the first production administrator and enforce MFA before customer onboarding. The second is to set a unique `APP_ENCRYPTION_KEY` and confirm database backups.
+The highest-priority immediate action is to re-verify production administrator status and enforce MFA before customer onboarding. Preserve the existing encryption key material (`APP_ENCRYPTION_KEY` or `MANUS_JWT_SECRET`) during any migration. Do not set or rotate `APP_ENCRYPTION_KEY` until existing integration credentials have been re-encrypted with a verified migration or confirmed absent. Confirm database backups and complete a restore drill.
 
 ## 11. Known blockers and incomplete work
 
