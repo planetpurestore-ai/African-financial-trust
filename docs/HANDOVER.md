@@ -34,7 +34,7 @@ It is **not** a production-certified financial institution platform. No external
 | Reports | Operational | PDF and CSV, generation date, sources, methodology, limitations |
 | Dashboard | Operational | Login, overview, businesses, documents, invoices, reconciliation, counterparties, integrations, audit, reports, system health, trust index |
 | Public confirmation page | Operational | `/confirm/:token` in the SPA |
-| Tests | Operational | 39 integration + 8 unit tests, passing in GitHub Actions |
+| Tests | Operational | 39 integration + 6 unit tests, passing in GitHub Actions |
 | Deployment | Previously published; current state unverified | Manus checkpoint documented as 24 November 2026; consolidation PR #3 is not deployed; current `/health` and database state require re-verification |
 | GitHub delivery | In progress | Root application is the consolidation baseline; PR #3 contains the route fix, restored regression tests, mirror sync and root-based CI. It must pass CI and be reviewed before merging. |
 | Email/SMS delivery | Not implemented | No provider configured; links are returned for manual sending |
@@ -140,7 +140,7 @@ All seeded accounts were created with the password **`AftDemo!2026#Kigali`**. Th
 
 ```bash
 npm test          # 39 integration tests, real MySQL/MariaDB
-npm run test:unit # 8 unit tests
+npm run test:unit # 6 unit tests
 ```
 
 Both suites passed in GitHub Actions on 26 December 2026 after restoring the missing SME access-grant approval route. The same run verified root/nested mirror parity. The integration suite also covers invitation creation, pre-activation login refusal, token expiry, minimum password and mismatch validation, activation audit logging and token reuse refusal.
