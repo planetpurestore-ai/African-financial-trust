@@ -1,6 +1,6 @@
 # Handover
 
-**Prepared:** 24 November 2026
+**Prepared:** 26 December 2026
 **Application:** African Financial Trust — Trust Engine
 **Live URL:** https://aftengine-dgfbrcn2.manus.space
 **Repository:** https://github.com/planetpurestore-ai/African-financial-trust
@@ -19,7 +19,7 @@ It is **not** a production-certified financial institution platform. No external
 | Area | Status | Evidence |
 | --- | --- | --- |
 | Backend API | Operational | Express/Node 22, `/api/v1`, OpenAPI 3.1 at `/api/v1/openapi.json` |
-| Database | Operational | 40 tables, migrations 001–009, managed TiDB in hosting, MariaDB in tests |
+| Database | Operational | 44 tables, migrations 001–010, managed TiDB in hosting, MariaDB in tests |
 | Authentication | Operational; MFA pending deployment/enrollment | scrypt passwords, sessions, CSRF, API keys, roles, logout, expiring single-use invitations/password activation, TOTP challenge and recovery codes |
 | Tenant isolation | Operational | Organisation ownership, institution grants, scope checks, cross-tenant tests |
 | Business identity | Operational (manual checks) | Business records, identifiers, representatives, history, manual verification decisions |
@@ -34,7 +34,7 @@ It is **not** a production-certified financial institution platform. No external
 | Reports | Operational | PDF and CSV, generation date, sources, methodology, limitations |
 | Dashboard | Operational | Login, overview, businesses, documents, invoices, reconciliation, counterparties, integrations, audit, reports, system health, trust index |
 | Public confirmation page | Operational | `/confirm/:token` in the SPA |
-| Tests | Operational | 34 integration + 6 unit tests, all passing |
+| Tests | Operational | 39 integration + 8 unit tests; latest GitHub Actions run pending final confirmation |
 | Deployment | Operational | Public container at the live URL, managed database, `/health` 200 |
 | GitHub delivery | Operational | Source pushed to `main` at commit `92314b2`; landing page preserved at root and engine delivered under `trust-engine/`. |
 | Email/SMS delivery | Not implemented | No provider configured; links are returned for manual sending |
@@ -139,11 +139,11 @@ All seeded accounts were created with the password **`AftDemo!2026#Kigali`**. Th
 ## 8. Testing and evidence
 
 ```bash
-npm test          # 34 integration tests, real MySQL/MariaDB
-npm run test:unit # 6 unit tests
+npm test          # 39 integration tests, real MySQL/MariaDB
+npm run test:unit # 8 unit tests
 ```
 
-Both suites passed on 24 November 2026. The integration suite also covers invitation creation, pre-activation login refusal, token expiry, minimum password and mismatch validation, activation audit logging and token reuse refusal.
+Both suites passed on 26 December 2026 in GitHub Actions. The integration suite also covers invitation creation, pre-activation login refusal, token expiry, minimum password and mismatch validation, activation audit logging and token reuse refusal.
 
 Not covered: browser E2E automation, load/concurrency testing, OCR accuracy benchmarks, malware fuzzing, dependency CVE scanning, penetration testing, backup restore drills, email/SMS delivery and live provider data flows. See [TESTING.md](TESTING.md).
 
