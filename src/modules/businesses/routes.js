@@ -47,14 +47,6 @@ router.get(
   }),
 );
 
-router.get('/institutions', requireRole('business_admin', 'system_admin'), asyncHandler(async (_req, res) => {
-  res.json({ data: await listInstitutions() });
-}));
-
-router.get('/access-requests', requireRole('institution_admin', 'institution_analyst'), asyncHandler(async (req, res) => {
-  res.json({ data: await listInstitutionAccessRequests(req.auth) });
-}));
-
 router.get('/country-profiles', asyncHandler(async (_req, res) => {
   res.json({ data: await listCountryProfiles() });
 }));
