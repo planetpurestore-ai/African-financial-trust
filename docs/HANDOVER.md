@@ -34,7 +34,7 @@ It is **not** a production-certified financial institution platform. No external
 | Reports | Operational | PDF and CSV, generation date, sources, methodology, limitations |
 | Dashboard | Operational | Login, overview, businesses, documents, invoices, reconciliation, counterparties, integrations, audit, reports, system health, trust index |
 | Public confirmation page | Operational | `/confirm/:token` in the SPA |
-| Tests | Operational | 39 integration + 8 unit tests; latest GitHub Actions run pending final confirmation |
+| Tests | Operational | 39 integration + 8 unit tests; final GitHub Actions re-run pending |
 | Deployment | Operational | Public container at the live URL, managed database, `/health` 200 |
 | GitHub delivery | Operational | Source pushed to `main` at commit `92314b2`; landing page preserved at root and engine delivered under `trust-engine/`. |
 | Email/SMS delivery | Not implemented | No provider configured; links are returned for manual sending |
@@ -143,7 +143,7 @@ npm test          # 39 integration tests, real MySQL/MariaDB
 npm run test:unit # 8 unit tests
 ```
 
-Both suites passed on 26 December 2026 in GitHub Actions. The integration suite also covers invitation creation, pre-activation login refusal, token expiry, minimum password and mismatch validation, activation audit logging and token reuse refusal.
+On 26 December 2026, the unit suite passed (8/8); the first integration run exposed one missing access-grant approval route, which has since been restored. The corrected CI run is pending. The integration suite also covers invitation creation, pre-activation login refusal, token expiry, minimum password and mismatch validation, activation audit logging and token reuse refusal.
 
 Not covered: browser E2E automation, load/concurrency testing, OCR accuracy benchmarks, malware fuzzing, dependency CVE scanning, penetration testing, backup restore drills, email/SMS delivery and live provider data flows. See [TESTING.md](TESTING.md).
 
