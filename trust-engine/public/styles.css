@@ -371,6 +371,7 @@ table.data .sub { font-size: 10.5px; color: var(--muted); }
   .page-actions .btn { flex: 1; }
 }
 
+
 /* SME onboarding, controlled sharing and mobile-first account tools */
 .progress-track { height: 7px; background: #ece8dd; overflow: hidden; }
 .progress-track > i { display: block; height: 100%; background: var(--teal); transition: width .2s ease; }
