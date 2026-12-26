@@ -43,6 +43,8 @@ jobs:
             README.md \
             docs/DEPLOYMENT.md \
             docs/SECURITY.md \
+            docs/TESTING.md \
+            docs/HANDOVER.md \
             public/index.html \
             public/js/app.js \
             public/js/views-core.js \
