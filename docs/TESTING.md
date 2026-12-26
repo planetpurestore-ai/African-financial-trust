@@ -1,11 +1,11 @@
 # Testing
 
-## Results (24 November 2026)
+## Results (26 December 2026)
 
 | Suite | Command | Result |
 | --- | --- | --- |
-| Integration/API | `npm test` | **33 passed, 0 failed** |
-| Unit | `npm run test:unit` | **6 passed, 0 failed** |
+| Integration/API | `npm test` | **39 passed, 0 failed** |
+| Unit | `npm run test:unit` | **8 passed, 0 failed** |
 
 The integration suite runs against a real MySQL/MariaDB database (`aft_test`), applies all migrations, creates isolated tenants and users, uploads real generated PDFs, processes extraction, verifies invoices, imports a bank statement, reconciles it, generates and verifies Trust Records, tampers with an audit entry, and exercises API-key and grant scope boundaries.
 
